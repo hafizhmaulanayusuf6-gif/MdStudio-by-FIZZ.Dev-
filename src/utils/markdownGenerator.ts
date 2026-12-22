@@ -158,7 +158,7 @@ export function buildActivityGraphUrl(config: ProfileConfig, mode: 'dark' | 'lig
   const point = config.theme.accent;
   const area = config.activityGraph.areaFill ? '&area=true' : '';
   const hideBorder = config.stats.hideBorder ? '&hide_border=true' : '';
-  return `https://github-readme-activity-graph.vercel.app/graph?username=${user}&bg_color=${bg}&color=${color}&line=${line}&point=${point}${area}${hideBorder}`;
+  return `https://github-readme-activity-graph.ashutosh-dwivedi0710.workers.dev/graph?username=${user}&bg_color=${bg}&color=${color}&line=${line}&point=${point}${area}${hideBorder}`;
 }
 
 export function buildSocialLinks(config: ProfileConfig): Array<{

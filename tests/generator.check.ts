@@ -94,7 +94,7 @@ const showcase = applyTemplatePreset(cfg, 'showcase-builder');
 assert.equal(showcase.enabledSections.activityGraph, true);
 assert.equal(showcase.enabledSections.featuredProjects, true);
 const showcaseMd = generateReadmeMarkdown(showcase);
-assert.ok(showcaseMd.includes('github-readme-activity-graph.vercel.app'));
+assert.ok(showcaseMd.includes('github-readme-activity-graph.ashutosh-dwivedi0710.workers.dev'));
 assert.ok(showcaseMd.includes('Currently Working On'));
 assert.ok(showcaseMd.includes('Featured Projects'));
 
