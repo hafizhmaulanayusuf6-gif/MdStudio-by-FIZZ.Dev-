@@ -1,11 +1,8 @@
 import { useMemo, useState } from 'react';
-import { TECH_CATALOG, TECH_MAP } from '../../data/techCatalog';
-import { getCopy } from '../../i18n/translations';
-import type { Lang, ProfileConfig, StackLayout } from '../../types/profile';
-import { IconPlus, IconSearch, IconTrash } from '../Icons';
-
-const INPUT_CLS =
-  'w-full rounded-md bg-[#1A1D25] border border-[#282C37] px-3 py-2 text-sm text-[#F3F4F6] placeholder-[#6B7280] focus:border-[#FB923C] focus:outline-none transition-colors';
+import { TECH_CATALOG, TECH_MAP } from '../../data/techCatalog.ts';
+import { getCopy } from '../../i18n/translations.ts';
+import type { Lang, ProfileConfig, StackLayout } from '../../types/profile.ts';
+import { IconPlus, IconSearch, IconTrash } from '../Icons.tsx';
 
 interface PanelProps {
   config: ProfileConfig;
@@ -15,72 +12,71 @@ interface PanelProps {
 
 export function AboutPanel({ config, lang, onChange }: PanelProps) {
   const t = getCopy(lang);
+  const cwEnabled = config.enabledSections.currentlyWorking;
 
   return (
-    <div className="space-y-5">
-      <div className="space-y-1.5">
-        <label htmlFor="about-heading" className="block text-xs font-semibold text-[#D1D5DB]">
-          {t.labels.sectionHeading}
-        </label>
-        <input
-          id="about-heading"
-          type="text"
-          value={config.about.heading}
-          onChange={(e) =>
-            onChange({ ...config, about: { ...config.about, heading: e.target.value } })
-          }
-          className={INPUT_CLS}
-        />
-      </div>
-
-      <div className="space-y-1.5">
-        <span className="block text-xs font-semibold text-[#D1D5DB]">{t.labels.aboutMode}</span>
-        <div className="grid grid-cols-3 gap-2">
-          {(['paragraphs', 'bullets', 'both'] as const).map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              onClick={() => onChange({ ...config, about: { ...config.about, style: mode } })}
-              className={`h-9 rounded-md border text-xs font-semibold transition-colors ${
-                config.about.style === mode
-                  ? 'bg-[#1F232D] border-[#EA580C] text-[#F3F4F6]'
-                  : 'bg-[#1A1D25] border-[#262A34] text-[#9CA3AF] hover:text-[#F3F4F6]'
-              }`}
-            >
-              {mode === 'paragraphs'
-                ? t.labels.paragraphs
-                : mode === 'bullets'
-                ? t.labels.bullets
-                : t.labels.both}
-            </button>
-          ))}
+    <div className="space-y-6">
+      {/* ABOUT ME */}
+      <section className="space-y-4">
+        <div className="space-y-1.5">
+          <label htmlFor="about-heading" className="block text-xs font-semibold text-[var(--s-ink)]">
+            {t.labels.sectionHeading}
+          </label>
+          <input
+            id="about-heading"
+            type="text"
+            value={config.about.heading}
+            onChange={(e) =>
+              onChange({ ...config, about: { ...config.about, heading: e.target.value } })
+            }
+            className="studio-input text-xs"
+          />
         </div>
-      </div>
 
-      {(config.about.style === 'paragraphs' || config.about.style === 'both') && (
-        <div className="space-y-2.5 pt-3 border-t border-[#262A34]">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-[#D1D5DB]">{t.labels.paragraphs}</span>
-            <button
-              type="button"
-              onClick={() =>
-                onChange({
-                  ...config,
-                  about: {
-                    ...config.about,
-                    paragraphs: [...config.about.paragraphs, ''],
-                  },
-                })
-              }
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#262A34] bg-[#1A1D25] hover:bg-[#232732] text-xs font-medium text-[#E5E7EB]"
-            >
-              <IconPlus size={13} />
-              {t.actions.addParagraph}
-            </button>
+        <div className="space-y-1.5">
+          <span className="block text-xs font-semibold text-[var(--s-ink)]">{t.labels.aboutMode}</span>
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-md bg-[var(--s-control)] border border-[var(--s-border)]">
+            {(['paragraphs', 'bullets', 'both'] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => onChange({ ...config, about: { ...config.about, style: mode } })}
+                className={`h-8 rounded text-xs font-semibold transition-colors ${
+                  config.about.style === mode
+                    ? 'bg-[var(--s-panel)] text-[var(--s-ink)] shadow-xs'
+                    : 'text-[var(--s-muted)] hover:text-[var(--s-ink)]'
+                }`}
+              >
+                {mode === 'paragraphs'
+                  ? t.labels.paragraphs
+                  : mode === 'bullets'
+                  ? t.labels.bullets
+                  : t.labels.both}
+              </button>
+            ))}
           </div>
-          {config.about.paragraphs.map((para, idx) => (
-            <div key={idx} className="space-y-1">
-              <div className="flex gap-2 items-start">
+        </div>
+
+        {(config.about.style === 'paragraphs' || config.about.style === 'both') && (
+          <div className="space-y-2.5 pt-2 border-t border-[var(--s-border)]">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-[var(--s-ink)]">{t.labels.paragraphs}</span>
+              <button
+                type="button"
+                onClick={() =>
+                  onChange({
+                    ...config,
+                    about: { ...config.about, paragraphs: [...config.about.paragraphs, ''] },
+                  })
+                }
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--s-border)] bg-[var(--s-control)] hover:bg-[var(--s-control-hover)] text-xs font-medium text-[var(--s-ink)]"
+              >
+                <IconPlus size={13} />
+                {t.actions.addParagraph}
+              </button>
+            </div>
+            {config.about.paragraphs.map((para, idx) => (
+              <div key={idx} className="flex gap-2 items-start">
                 <textarea
                   rows={3}
                   value={para}
@@ -90,7 +86,7 @@ export function AboutPanel({ config, lang, onChange }: PanelProps) {
                     next[idx] = e.target.value;
                     onChange({ ...config, about: { ...config.about, paragraphs: next } });
                   }}
-                  className={`${INPUT_CLS} resize-y`}
+                  className="studio-input text-xs resize-y"
                 />
                 <button
                   type="button"
@@ -104,67 +100,124 @@ export function AboutPanel({ config, lang, onChange }: PanelProps) {
                       },
                     })
                   }
-                  className="w-9 h-9 shrink-0 rounded-md border border-[#262A34] bg-[#1A1D25] hover:text-red-400 inline-flex items-center justify-center text-[#9CA3AF]"
+                  className="w-9 h-9 shrink-0 rounded-md border border-[var(--s-border)] bg-[var(--s-control)] hover:text-[var(--s-danger)] inline-flex items-center justify-center text-[var(--s-muted)]"
                 >
                   <IconTrash size={14} />
                 </button>
               </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {(config.about.style === 'bullets' || config.about.style === 'both') && (
-        <div className="space-y-2.5 pt-3 border-t border-[#262A34]">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-[#D1D5DB]">{t.labels.bullets}</span>
-            <button
-              type="button"
-              onClick={() =>
-                onChange({
-                  ...config,
-                  about: { ...config.about, bullets: [...config.about.bullets, ''] },
-                })
-              }
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#262A34] bg-[#1A1D25] hover:bg-[#232732] text-xs font-medium text-[#E5E7EB]"
-            >
-              <IconPlus size={13} />
-              {t.actions.addBullet}
-            </button>
+            ))}
           </div>
-          {config.about.bullets.map((item, idx) => (
-            <div key={idx} className="flex gap-2">
-              <input
-                type="text"
-                value={item}
-                aria-label={`Bullet ${idx + 1}`}
-                onChange={(e) => {
-                  const next = [...config.about.bullets];
-                  next[idx] = e.target.value;
-                  onChange({ ...config, about: { ...config.about, bullets: next } });
-                }}
-                className={INPUT_CLS}
-              />
+        )}
+
+        {(config.about.style === 'bullets' || config.about.style === 'both') && (
+          <div className="space-y-2.5 pt-2 border-t border-[var(--s-border)]">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-[var(--s-ink)]">{t.labels.bullets}</span>
               <button
                 type="button"
-                aria-label={`Delete bullet ${idx + 1}`}
                 onClick={() =>
                   onChange({
                     ...config,
-                    about: {
-                      ...config.about,
-                      bullets: config.about.bullets.filter((_, i) => i !== idx),
-                    },
+                    about: { ...config.about, bullets: [...config.about.bullets, ''] },
                   })
                 }
-                className="w-10 h-10 shrink-0 rounded-md border border-[#262A34] bg-[#1A1D25] hover:text-red-400 inline-flex items-center justify-center text-[#9CA3AF]"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--s-border)] bg-[var(--s-control)] hover:bg-[var(--s-control-hover)] text-xs font-medium text-[var(--s-ink)]"
               >
-                <IconTrash size={14} />
+                <IconPlus size={13} />
+                {t.actions.addBullet}
               </button>
             </div>
-          ))}
-        </div>
-      )}
+            {config.about.bullets.map((item, idx) => (
+              <div key={idx} className="flex gap-2">
+                <input
+                  type="text"
+                  value={item}
+                  aria-label={`Bullet ${idx + 1}`}
+                  onChange={(e) => {
+                    const next = [...config.about.bullets];
+                    next[idx] = e.target.value;
+                    onChange({ ...config, about: { ...config.about, bullets: next } });
+                  }}
+                  className="studio-input text-xs"
+                />
+                <button
+                  type="button"
+                  aria-label={`Delete bullet ${idx + 1}`}
+                  onClick={() =>
+                    onChange({
+                      ...config,
+                      about: {
+                        ...config.about,
+                        bullets: config.about.bullets.filter((_, i) => i !== idx),
+                      },
+                    })
+                  }
+                  className="w-9 h-9 shrink-0 rounded-md border border-[var(--s-border)] bg-[var(--s-control)] hover:text-[var(--s-danger)] inline-flex items-center justify-center text-[var(--s-muted)]"
+                >
+                  <IconTrash size={14} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* CURRENTLY WORKING ON / LEARNING */}
+      <section className="space-y-3 pt-4 border-t border-[var(--s-border)]">
+        <label className="flex items-center justify-between p-2.5 rounded-lg bg-[var(--s-surface)] border border-[var(--s-border)]">
+          <span className="text-xs font-semibold text-[var(--s-ink)]">
+            {t.sectionNames.currentlyWorking}
+          </span>
+          <input
+            type="checkbox"
+            checked={cwEnabled}
+            onChange={(e) =>
+              onChange({
+                ...config,
+                enabledSections: {
+                  ...config.enabledSections,
+                  currentlyWorking: e.target.checked,
+                },
+              })
+            }
+            className="w-4 h-4 accent-[#c2410c]"
+          />
+        </label>
+
+        {cwEnabled && (
+          <div className="space-y-2.5">
+            {(
+              [
+                ['workingOn', t.labels.workingOn],
+                ['learning', t.labels.learning],
+                ['collaborateOn', t.labels.collaborateOn],
+                ['askMeAbout', t.labels.askMeAbout],
+              ] as const
+            ).map(([key, label]) => (
+              <div key={key} className="space-y-1">
+                <label htmlFor={`cw-${key}`} className="block text-xs text-[var(--s-muted)]">
+                  {label}
+                </label>
+                <input
+                  id={`cw-${key}`}
+                  type="text"
+                  value={config.currentlyWorking[key]}
+                  onChange={(e) =>
+                    onChange({
+                      ...config,
+                      currentlyWorking: {
+                        ...config.currentlyWorking,
+                        [key]: e.target.value,
+                      },
+                    })
+                  }
+                  className="studio-input text-xs"
+                />
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
@@ -198,9 +251,7 @@ export function TechStackPanel({ config, lang, onChange }: PanelProps) {
       if (cat.id !== selectedCategory.id) return cat;
       return {
         ...cat,
-        icons: exists
-          ? cat.icons.filter((i) => i !== iconId)
-          : [...cat.icons, iconId],
+        icons: exists ? cat.icons.filter((i) => i !== iconId) : [...cat.icons, iconId],
       };
     });
     onChange({
@@ -232,7 +283,7 @@ export function TechStackPanel({ config, lang, onChange }: PanelProps) {
   return (
     <div className="space-y-5">
       <div className="space-y-1.5">
-        <label htmlFor="stack-heading" className="block text-xs font-semibold text-[#D1D5DB]">
+        <label htmlFor="stack-heading" className="block text-xs font-semibold text-[var(--s-ink)]">
           {t.labels.sectionHeading}
         </label>
         <input
@@ -245,14 +296,14 @@ export function TechStackPanel({ config, lang, onChange }: PanelProps) {
               techStack: { ...config.techStack, heading: e.target.value },
             })
           }
-          className={INPUT_CLS}
+          className="studio-input text-xs"
         />
       </div>
 
       {/* Layout style */}
       <div className="space-y-2">
-        <span className="block text-xs font-semibold text-[#D1D5DB]">{t.labels.stackLayout}</span>
-        <div className="grid grid-cols-2 gap-2">
+        <span className="block text-xs font-semibold text-[var(--s-ink)]">{t.labels.stackLayout}</span>
+        <div className="grid grid-cols-2 gap-1.5">
           {layoutOptions.map((opt) => (
             <button
               key={opt.id}
@@ -265,8 +316,8 @@ export function TechStackPanel({ config, lang, onChange }: PanelProps) {
               }
               className={`px-2.5 py-2 rounded-md border text-xs font-medium transition-colors text-left ${
                 config.techStack.layout === opt.id
-                  ? 'bg-[#1F232D] border-[#EA580C] text-[#F3F4F6]'
-                  : 'bg-[#1A1D25] border-[#262A34] text-[#9CA3AF] hover:text-[#F3F4F6]'
+                  ? 'bg-[var(--s-accent-soft)] border-[var(--s-accent-border)] text-[var(--s-ink)]'
+                  : 'bg-[var(--s-control)] border-[var(--s-border)] text-[var(--s-muted)] hover:text-[var(--s-ink)]'
               }`}
             >
               {opt.label}
@@ -278,10 +329,12 @@ export function TechStackPanel({ config, lang, onChange }: PanelProps) {
       {config.techStack.layout === 'skillicons-grid' && (
         <div className="space-y-1.5">
           <div className="flex justify-between text-xs">
-            <label htmlFor="stack-perline" className="font-semibold text-[#D1D5DB]">
+            <label htmlFor="stack-perline" className="font-semibold text-[var(--s-ink)]">
               {t.labels.iconsPerLine}
             </label>
-            <span className="font-mono text-[#FB923C]">{config.techStack.perLine}</span>
+            <span className="font-mono text-[var(--s-accent-text)]">
+              {config.techStack.perLine}
+            </span>
           </div>
           <input
             id="stack-perline"
@@ -295,19 +348,19 @@ export function TechStackPanel({ config, lang, onChange }: PanelProps) {
                 techStack: { ...config.techStack, perLine: Number(e.target.value) },
               })
             }
-            className="w-full accent-[#EA580C]"
+            className="w-full accent-[#c2410c]"
           />
         </div>
       )}
 
-      {/* Categories Selector */}
-      <div className="space-y-2.5 pt-3 border-t border-[#262A34]">
+      {/* Categories */}
+      <div className="space-y-2.5 pt-3 border-t border-[var(--s-border)]">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold text-[#D1D5DB]">Categories</span>
+          <span className="text-xs font-semibold text-[var(--s-ink)]">Categories</span>
           <button
             type="button"
             onClick={addCategory}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#262A34] bg-[#1A1D25] hover:bg-[#232732] text-xs font-medium text-[#E5E7EB]"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[var(--s-border)] bg-[var(--s-control)] hover:bg-[var(--s-control-hover)] text-xs font-medium text-[var(--s-ink)]"
           >
             <IconPlus size={13} />
             {t.actions.addCategory}
@@ -324,8 +377,8 @@ export function TechStackPanel({ config, lang, onChange }: PanelProps) {
                 onClick={() => setActiveCategoryId(cat.id)}
                 className={`px-2.5 py-1.5 rounded-md border text-xs font-medium transition-colors ${
                   active
-                    ? 'bg-[#D94E07] border-[#D94E07] text-white'
-                    : 'bg-[#1A1D25] border-[#262A34] text-[#D1D5DB] hover:border-[#3A4050]'
+                    ? 'bg-[var(--s-accent)] border-[var(--s-accent)] text-white'
+                    : 'bg-[var(--s-control)] border-[var(--s-border)] text-[var(--s-ink)] hover:border-[var(--s-border-strong)]'
                 }`}
               >
                 {cat.title} ({cat.icons.length})
@@ -335,7 +388,7 @@ export function TechStackPanel({ config, lang, onChange }: PanelProps) {
         </div>
 
         {selectedCategory && (
-          <div className="space-y-2.5 p-3 rounded-lg bg-[#161922] border border-[#262A34]">
+          <div className="space-y-2.5 p-3 rounded-lg bg-[var(--s-surface)] border border-[var(--s-border)]">
             <div className="flex gap-2">
               <input
                 type="text"
@@ -350,7 +403,7 @@ export function TechStackPanel({ config, lang, onChange }: PanelProps) {
                     techStack: { ...config.techStack, categories: nextCats },
                   });
                 }}
-                className={INPUT_CLS}
+                className="studio-input text-xs"
               />
               <button
                 type="button"
@@ -366,7 +419,7 @@ export function TechStackPanel({ config, lang, onChange }: PanelProps) {
                   });
                   setActiveCategoryId(nextCats[0]?.id ?? '');
                 }}
-                className="w-10 h-10 shrink-0 rounded-md border border-[#262A34] bg-[#1A1D25] hover:text-red-400 disabled:opacity-35 inline-flex items-center justify-center text-[#9CA3AF]"
+                className="w-9 h-9 shrink-0 rounded-md border border-[var(--s-border)] bg-[var(--s-panel)] hover:text-[var(--s-danger)] disabled:opacity-35 inline-flex items-center justify-center text-[var(--s-muted)]"
               >
                 <IconTrash size={14} />
               </button>
@@ -379,11 +432,11 @@ export function TechStackPanel({ config, lang, onChange }: PanelProps) {
                     key={iconId}
                     type="button"
                     onClick={() => toggleIconInCategory(iconId)}
-                    className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-[#232732] hover:bg-red-950/60 border border-[#323846] text-xs font-mono text-[#E5E7EB]"
+                    className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-[var(--s-panel)] hover:border-red-500 border border-[var(--s-border)] text-xs font-mono text-[var(--s-ink)]"
                     title="Click to remove"
                   >
                     <span>{TECH_MAP[iconId]?.label ?? iconId}</span>
-                    <span className="text-[#9CA3AF]">x</span>
+                    <span className="text-[var(--s-muted)]">x</span>
                   </button>
                 ))}
               </div>
@@ -393,11 +446,11 @@ export function TechStackPanel({ config, lang, onChange }: PanelProps) {
       </div>
 
       {/* Searchable Catalog */}
-      <div className="space-y-2.5 pt-2 border-t border-[#262A34]">
+      <div className="space-y-2.5 pt-2 border-t border-[var(--s-border)]">
         <div className="relative">
           <IconSearch
             size={14}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6B7280] pointer-events-none"
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--s-muted)] pointer-events-none"
           />
           <input
             type="search"
@@ -405,14 +458,14 @@ export function TechStackPanel({ config, lang, onChange }: PanelProps) {
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t.labels.searchTech}
             aria-label={t.labels.searchTech}
-            className={`${INPUT_CLS} pl-9`}
+            className="studio-input text-xs pl-9"
           />
         </div>
 
         {filteredCatalog.length === 0 ? (
-          <p className="text-xs text-[#9CA3AF] py-3 text-center">{t.labels.noTechMatch}</p>
+          <p className="text-xs text-[var(--s-muted)] py-3 text-center">{t.labels.noTechMatch}</p>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-60 overflow-y-auto pr-1">
+          <div className="grid grid-cols-2 gap-1.5 max-h-60 overflow-y-auto pr-1">
             {filteredCatalog.map((item) => {
               const active = selectedCategory?.icons.includes(item.id) ?? false;
               return (
@@ -422,8 +475,8 @@ export function TechStackPanel({ config, lang, onChange }: PanelProps) {
                   onClick={() => toggleIconInCategory(item.id)}
                   className={`flex items-center gap-2 px-2.5 py-2 rounded-md border text-xs font-medium text-left transition-colors ${
                     active
-                      ? 'bg-[#1D1714] border-[#EA580C] text-[#F3F4F6]'
-                      : 'bg-[#1A1D25] border-[#262A34] text-[#D1D5DB] hover:border-[#3A4050]'
+                      ? 'bg-[var(--s-accent-soft)] border-[var(--s-accent-border)] text-[var(--s-ink)]'
+                      : 'bg-[var(--s-control)] border-[var(--s-border)] text-[var(--s-ink)] hover:border-[var(--s-border-strong)]'
                   }`}
                 >
                   <span
@@ -436,117 +489,6 @@ export function TechStackPanel({ config, lang, onChange }: PanelProps) {
             })}
           </div>
         )}
-      </div>
-    </div>
-  );
-}
-
-export function FocusTablePanel({ config, lang, onChange }: PanelProps) {
-  const t = getCopy(lang);
-
-  const addColumn = () => {
-    onChange({
-      ...config,
-      focusTable: {
-        ...config.focusTable,
-        columns: [
-          ...config.focusTable.columns,
-          { id: `col-${Date.now()}`, title: 'New Topic', items: ['Item 1', 'Item 2'] },
-        ],
-      },
-    });
-  };
-
-  return (
-    <div className="space-y-5">
-      <div className="space-y-1.5">
-        <label htmlFor="focus-heading" className="block text-xs font-semibold text-[#D1D5DB]">
-          {t.labels.sectionHeading}
-        </label>
-        <input
-          id="focus-heading"
-          type="text"
-          value={config.focusTable.heading}
-          onChange={(e) =>
-            onChange({
-              ...config,
-              focusTable: { ...config.focusTable, heading: e.target.value },
-            })
-          }
-          className={INPUT_CLS}
-        />
-      </div>
-
-      <div className="flex items-center justify-between pt-2 border-t border-[#262A34]">
-        <span className="text-xs font-semibold text-[#D1D5DB]">
-          Columns ({config.focusTable.columns.length})
-        </span>
-        <button
-          type="button"
-          onClick={addColumn}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-[#262A34] bg-[#1A1D25] hover:bg-[#232732] text-xs font-medium text-[#E5E7EB]"
-        >
-          <IconPlus size={13} />
-          {t.actions.addColumn}
-        </button>
-      </div>
-
-      <div className="space-y-3">
-        {config.focusTable.columns.map((col, idx) => (
-          <div
-            key={col.id}
-            className="p-3 rounded-lg bg-[#161922] border border-[#262A34] space-y-2.5"
-          >
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={col.title}
-                aria-label={`Column ${idx + 1} title`}
-                onChange={(e) => {
-                  const next = config.focusTable.columns.map((c) =>
-                    c.id === col.id ? { ...c, title: e.target.value } : c
-                  );
-                  onChange({
-                    ...config,
-                    focusTable: { ...config.focusTable, columns: next },
-                  });
-                }}
-                className={INPUT_CLS}
-              />
-              <button
-                type="button"
-                aria-label={`Delete column ${idx + 1}`}
-                disabled={config.focusTable.columns.length <= 1}
-                onClick={() => {
-                  const next = config.focusTable.columns.filter((c) => c.id !== col.id);
-                  onChange({
-                    ...config,
-                    focusTable: { ...config.focusTable, columns: next },
-                  });
-                }}
-                className="w-10 h-10 shrink-0 rounded-md border border-[#262A34] bg-[#1A1D25] hover:text-red-400 disabled:opacity-35 inline-flex items-center justify-center text-[#9CA3AF]"
-              >
-                <IconTrash size={14} />
-              </button>
-            </div>
-            <textarea
-              rows={4}
-              value={col.items.join('\n')}
-              aria-label={`Column ${idx + 1} items (one per line)`}
-              placeholder="One item per line"
-              onChange={(e) => {
-                const next = config.focusTable.columns.map((c) =>
-                  c.id === col.id ? { ...c, items: e.target.value.split('\n') } : c
-                );
-                onChange({
-                  ...config,
-                  focusTable: { ...config.focusTable, columns: next },
-                });
-              }}
-              className={`${INPUT_CLS} font-mono text-xs resize-y`}
-            />
-          </div>
-        ))}
       </div>
     </div>
   );

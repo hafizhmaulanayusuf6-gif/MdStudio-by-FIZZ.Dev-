@@ -1,4 +1,5 @@
-import { GITHUB_LANG_TO_ICON, TECH_MAP } from '../data/techCatalog';
+import { GITHUB_LANG_TO_ICON, TECH_MAP } from '../data/techCatalog.ts';
+import type { ProjectItem } from '../types/profile.ts';
 
 export interface GitHubAutoFillResult {
   username: string;
@@ -8,8 +9,11 @@ export interface GitHubAutoFillResult {
   portfolioUrl: string;
   email: string;
   twitter: string;
+  avatarUrl: string;
+  publicRepos: number;
+  followers: number;
   detectedIcons: string[];
-  topRepos: string[];
+  topProjects: ProjectItem[];
 }
 
 export async function fetchGitHubProfile(rawUsername: string): Promise<GitHubAutoFillResult> {
@@ -22,20 +26,14 @@ export async function fetchGitHubProfile(rawUsername: string): Promise<GitHubAut
     headers: { Accept: 'application/vnd.github+json' },
   });
 
-  if (userRes.status === 404) {
-    throw new Error('USER_NOT_FOUND');
-  }
-  if (userRes.status === 403) {
-    throw new Error('RATE_LIMITED');
-  }
-  if (!userRes.ok) {
-    throw new Error('NETWORK_ERROR');
-  }
+  if (userRes.status === 404) throw new Error('USER_NOT_FOUND');
+  if (userRes.status === 403) throw new Error('RATE_LIMITED');
+  if (!userRes.ok) throw new Error('NETWORK_ERROR');
 
   const user = await userRes.json();
 
   let detectedIcons: string[] = [];
-  let topRepos: string[] = [];
+  let topProjects: ProjectItem[] = [];
 
   try {
     const reposRes = await fetch(
@@ -45,11 +43,20 @@ export async function fetchGitHubProfile(rawUsername: string): Promise<GitHubAut
     if (reposRes.ok) {
       const repos = (await reposRes.json()) as Array<{
         name: string;
+        description: string | null;
+        html_url: string;
         fork: boolean;
         language: string | null;
       }>;
-      const ownRepos = repos.filter((r) => !r.fork);
-      topRepos = ownRepos.slice(0, 4).map((r) => r.name);
+      const ownRepos = repos.filter((r) => !r.fork && r.name.toLowerCase() !== username.toLowerCase());
+      topProjects = ownRepos.slice(0, 3).map((r, idx) => ({
+        id: `gh-repo-${idx}`,
+        repo: r.name,
+        title: r.name,
+        description: r.description || 'Repository project on GitHub.',
+        tech: r.language || 'Code',
+        url: r.html_url,
+      }));
 
       const iconCounts = new Map<string, number>();
       for (const repo of ownRepos) {
@@ -67,7 +74,7 @@ export async function fetchGitHubProfile(rawUsername: string): Promise<GitHubAut
         .map(([icon]) => icon);
     }
   } catch {
-    // Repo enrichment is optional; keep base user profile data
+    // Repo enrichment is optional
   }
 
   return {
@@ -78,7 +85,10 @@ export async function fetchGitHubProfile(rawUsername: string): Promise<GitHubAut
     portfolioUrl: user.blog || '',
     email: user.email || '',
     twitter: user.twitter_username || '',
+    avatarUrl: user.avatar_url || '',
+    publicRepos: Number(user.public_repos) || 0,
+    followers: Number(user.followers) || 0,
     detectedIcons,
-    topRepos,
+    topProjects,
   };
 }

@@ -41,14 +41,26 @@ export function normalizeStatsBaseUrl(raw: string): string {
   return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
 }
 
+export function getHeroAssetPath(config: ProfileConfig): string {
+  const ext = config.heroCard.exportFormat === 'svg' ? 'svg' : 'png';
+  const raw = config.heroCard.assetPath.trim();
+  if (!raw) return `./assets/hero-card.${ext}`;
+  return raw.replace(/\.(png|svg)$/i, `.${ext}`);
+}
+
 export function buildHeaderBannerUrl(config: ProfileConfig): string {
   const { identity, theme } = config;
   const text = encodeURIComponent(identity.displayName || identity.githubUsername || 'Developer');
   const desc = encodeURIComponent(identity.subtitle || '');
   const height = Math.max(120, Math.min(320, identity.bannerHeight || 200));
+  const fontSize = Math.max(24, Math.min(64, identity.bannerFontSize || 42));
   const colorParam = `0:0d1117,50:${theme.gradMid},100:${theme.gradEnd}`;
   const descPart = desc ? `&desc=${desc}&descAlignY=62&descSize=16` : '';
-  return `https://capsule-render.vercel.app/api?type=${identity.bannerStyle}&color=${colorParam}&height=${height}&section=header&text=${text}&fontSize=42&fontColor=ffffff&fontAlignY=38${descPart}`;
+  const animPart =
+    identity.bannerAnimation && identity.bannerAnimation !== 'none'
+      ? `&animation=${identity.bannerAnimation}`
+      : '';
+  return `https://capsule-render.vercel.app/api?type=${identity.bannerStyle}&color=${colorParam}&height=${height}&section=header&text=${text}&fontSize=${fontSize}&fontColor=ffffff&fontAlignY=38${descPart}${animPart}`;
 }
 
 export function buildFooterBannerUrl(config: ProfileConfig): string {
@@ -65,34 +77,70 @@ export function buildTypingSvgUrl(config: ProfileConfig): string {
   return `https://readme-typing-svg.demolab.com?font=Fira+Code&weight=500&size=19&pause=1000&color=${config.theme.accent.toUpperCase()}&center=${isCentered}&vCenter=true&width=520&lines=${encoded}`;
 }
 
-export function buildStatsCardUrl(config: ProfileConfig, mode: 'dark' | 'light' = 'dark'): string {
-  const base = normalizeStatsBaseUrl(config.stats.customStatsBaseUrl);
-  const user = encodeURIComponent(config.identity.githubUsername.trim() || 'octocat');
+function buildStatsStyleParams(config: ProfileConfig, mode: 'dark' | 'light'): string {
+  const { stats, theme } = config;
+  const borderPart = stats.hideBorder ? '&hide_border=true' : '';
+  const radiusPart = `&border_radius=${Math.max(0, Math.min(20, stats.borderRadius))}`;
+
+  if (stats.statsTheme !== 'custom') {
+    return `&theme=${stats.statsTheme}${borderPart}${radiusPart}`;
+  }
+
   const bg = mode === 'dark' ? '0d1117' : 'ffffff';
   const border = mode === 'dark' ? '30363d' : 'd0d7de';
   const text = mode === 'dark' ? 'c9d1d9' : '1f2328';
-  const title = mode === 'dark' ? config.theme.accent : config.theme.primary;
-  return `${base}/api?username=${user}&show_icons=true&bg_color=${bg}&border_color=${border}&title_color=${title}&text_color=${text}&icon_color=${config.theme.ring}&ring_color=${config.theme.ring}`;
+  const title = mode === 'dark' ? theme.accent : theme.primary;
+  return `&bg_color=${bg}&border_color=${border}&title_color=${title}&text_color=${text}&icon_color=${theme.ring}&ring_color=${theme.ring}${borderPart}${radiusPart}`;
+}
+
+export function buildStatsCardUrl(config: ProfileConfig, mode: 'dark' | 'light' = 'dark'): string {
+  const base = normalizeStatsBaseUrl(config.stats.customStatsBaseUrl);
+  const user = encodeURIComponent(config.identity.githubUsername.trim() || 'octocat');
+  return `${base}/api?username=${user}&show_icons=true${buildStatsStyleParams(config, mode)}`;
 }
 
 export function buildTopLangsUrl(config: ProfileConfig, mode: 'dark' | 'light' = 'dark'): string {
   const base = normalizeStatsBaseUrl(config.stats.customStatsBaseUrl);
   const user = encodeURIComponent(config.identity.githubUsername.trim() || 'octocat');
-  const bg = mode === 'dark' ? '0d1117' : 'ffffff';
-  const border = mode === 'dark' ? '30363d' : 'd0d7de';
-  const text = mode === 'dark' ? 'c9d1d9' : '1f2328';
-  const title = mode === 'dark' ? config.theme.accent : config.theme.primary;
-  return `${base}/api/top-langs/?username=${user}&layout=compact&bg_color=${bg}&border_color=${border}&title_color=${title}&text_color=${text}`;
+  return `${base}/api/top-langs/?username=${user}&layout=compact${buildStatsStyleParams(config, mode)}`;
+}
+
+export function buildRepoPinUrl(
+  config: ProfileConfig,
+  repo: string,
+  mode: 'dark' | 'light' = 'dark'
+): string {
+  const base = normalizeStatsBaseUrl(config.stats.customStatsBaseUrl);
+  const user = encodeURIComponent(config.identity.githubUsername.trim() || 'octocat');
+  return `${base}/api/pin/?username=${user}&repo=${encodeURIComponent(repo.trim())}${buildStatsStyleParams(config, mode)}`;
 }
 
 export function buildStreakUrl(config: ProfileConfig, mode: 'dark' | 'light' = 'dark'): string {
   const user = encodeURIComponent(config.identity.githubUsername.trim() || 'octocat');
+  const hideBorder = config.stats.hideBorder ? '&hide_border=true' : '';
+  const radius = `&border_radius=${Math.max(0, Math.min(20, config.stats.borderRadius))}`;
+
+  if (config.stats.statsTheme !== 'custom') {
+    return `https://streak-stats.demolab.com?user=${user}&theme=${config.stats.statsTheme}${hideBorder}${radius}`;
+  }
+
   const bg = mode === 'dark' ? '0d1117' : 'ffffff';
   const border = mode === 'dark' ? '30363d' : 'd0d7de';
   const nums = mode === 'dark' ? 'ffffff' : '1f2328';
   const labels = mode === 'dark' ? '8b949e' : '57606a';
   const currLabel = mode === 'dark' ? config.theme.accent : config.theme.primary;
-  return `https://streak-stats.demolab.com?user=${user}&background=${bg}&border=${border}&stroke=${border}&ring=${config.theme.ring}&fire=${config.theme.fire}&currStreakNum=${nums}&sideNums=${nums}&currStreakLabel=${currLabel}&sideLabels=${labels}&dates=${labels}`;
+  return `https://streak-stats.demolab.com?user=${user}&background=${bg}&border=${border}&stroke=${border}&ring=${config.theme.ring}&fire=${config.theme.fire}&currStreakNum=${nums}&sideNums=${nums}&currStreakLabel=${currLabel}&sideLabels=${labels}&dates=${labels}${hideBorder}${radius}`;
+}
+
+export function buildActivityGraphUrl(config: ProfileConfig, mode: 'dark' | 'light' = 'dark'): string {
+  const user = encodeURIComponent(config.identity.githubUsername.trim() || 'octocat');
+  const bg = mode === 'dark' ? '0d1117' : 'ffffff';
+  const color = mode === 'dark' ? 'c9d1d9' : '1f2328';
+  const line = config.theme.gradEnd;
+  const point = config.theme.accent;
+  const area = config.activityGraph.areaFill ? '&area=true' : '';
+  const hideBorder = config.stats.hideBorder ? '&hide_border=true' : '';
+  return `https://github-readme-activity-graph.vercel.app/graph?username=${user}&bg_color=${bg}&color=${color}&line=${line}&point=${point}${area}${hideBorder}`;
 }
 
 export function buildSocialLinks(config: ProfileConfig): Array<{
@@ -102,6 +150,7 @@ export function buildSocialLinks(config: ProfileConfig): Array<{
   alt: string;
 }> {
   const s = config.socials;
+  const style = s.badgeStyle || 'flat-square';
   const items: Array<{ key: string; href: string; badgeUrl: string; alt: string }> = [];
 
   if (s.email.trim()) {
@@ -109,7 +158,7 @@ export function buildSocialLinks(config: ProfileConfig): Array<{
     items.push({
       key: 'email',
       href: `mailto:${email}`,
-      badgeUrl: `https://img.shields.io/badge/email-${escapeShieldsSegment(email)}-161b22?style=flat-square&logo=gmail&logoColor=EA4335&labelColor=0d1117`,
+      badgeUrl: `https://img.shields.io/badge/email-${escapeShieldsSegment(email)}-161b22?style=${style}&logo=gmail&logoColor=EA4335&labelColor=0d1117`,
       alt: 'Email',
     });
   }
@@ -120,7 +169,7 @@ export function buildSocialLinks(config: ProfileConfig): Array<{
     items.push({
       key: 'portfolio',
       href: url,
-      badgeUrl: `https://img.shields.io/badge/portfolio-${escapeShieldsSegment(display)}-${config.theme.primary}?style=flat-square&logo=vercel&logoColor=white&labelColor=0d1117`,
+      badgeUrl: `https://img.shields.io/badge/portfolio-${escapeShieldsSegment(display)}-${config.theme.primary}?style=${style}&logo=vercel&logoColor=white&labelColor=0d1117`,
       alt: 'Portfolio',
     });
   }
@@ -130,7 +179,7 @@ export function buildSocialLinks(config: ProfileConfig): Array<{
     items.push({
       key: 'instagram',
       href: `https://instagram.com/${ig}`,
-      badgeUrl: `https://img.shields.io/badge/instagram-${escapeShieldsSegment('@' + ig)}-161b22?style=flat-square&logo=instagram&logoColor=E4405F&labelColor=0d1117`,
+      badgeUrl: `https://img.shields.io/badge/instagram-${escapeShieldsSegment('@' + ig)}-161b22?style=${style}&logo=instagram&logoColor=E4405F&labelColor=0d1117`,
       alt: 'Instagram',
     });
   }
@@ -140,7 +189,7 @@ export function buildSocialLinks(config: ProfileConfig): Array<{
     items.push({
       key: 'tiktok',
       href: `https://tiktok.com/@${tt}`,
-      badgeUrl: `https://img.shields.io/badge/tiktok-${escapeShieldsSegment('@' + tt)}-161b22?style=flat-square&logo=tiktok&logoColor=white&labelColor=0d1117`,
+      badgeUrl: `https://img.shields.io/badge/tiktok-${escapeShieldsSegment('@' + tt)}-161b22?style=${style}&logo=tiktok&logoColor=white&labelColor=0d1117`,
       alt: 'TikTok',
     });
   }
@@ -150,7 +199,7 @@ export function buildSocialLinks(config: ProfileConfig): Array<{
     items.push({
       key: 'linkedin',
       href: `https://linkedin.com/in/${li}`,
-      badgeUrl: `https://img.shields.io/badge/linkedin-${escapeShieldsSegment(li)}-161b22?style=flat-square&logo=linkedin&logoColor=0A66C2&labelColor=0d1117`,
+      badgeUrl: `https://img.shields.io/badge/linkedin-${escapeShieldsSegment(li)}-161b22?style=${style}&logo=linkedin&logoColor=0A66C2&labelColor=0d1117`,
       alt: 'LinkedIn',
     });
   }
@@ -161,7 +210,7 @@ export function buildSocialLinks(config: ProfileConfig): Array<{
     items.push({
       key: 'discord',
       href,
-      badgeUrl: `https://img.shields.io/badge/discord-${escapeShieldsSegment(dc.replace(/^https?:\/\//i, ''))}-161b22?style=flat-square&logo=discord&logoColor=5865F2&labelColor=0d1117`,
+      badgeUrl: `https://img.shields.io/badge/discord-${escapeShieldsSegment(dc.replace(/^https?:\/\//i, ''))}-161b22?style=${style}&logo=discord&logoColor=5865F2&labelColor=0d1117`,
       alt: 'Discord',
     });
   }
@@ -171,7 +220,7 @@ export function buildSocialLinks(config: ProfileConfig): Array<{
     items.push({
       key: 'youtube',
       href: `https://youtube.com/@${yt}`,
-      badgeUrl: `https://img.shields.io/badge/youtube-${escapeShieldsSegment('@' + yt)}-161b22?style=flat-square&logo=youtube&logoColor=FF0000&labelColor=0d1117`,
+      badgeUrl: `https://img.shields.io/badge/youtube-${escapeShieldsSegment('@' + yt)}-161b22?style=${style}&logo=youtube&logoColor=FF0000&labelColor=0d1117`,
       alt: 'YouTube',
     });
   }
@@ -181,7 +230,7 @@ export function buildSocialLinks(config: ProfileConfig): Array<{
     items.push({
       key: 'x',
       href: `https://x.com/${xh}`,
-      badgeUrl: `https://img.shields.io/badge/x-${escapeShieldsSegment('@' + xh)}-161b22?style=flat-square&logo=x&logoColor=white&labelColor=0d1117`,
+      badgeUrl: `https://img.shields.io/badge/x-${escapeShieldsSegment('@' + xh)}-161b22?style=${style}&logo=x&logoColor=white&labelColor=0d1117`,
       alt: 'X',
     });
   }
@@ -195,6 +244,30 @@ function renderSection(config: ProfileConfig, sectionId: SectionId): string | nu
 
   switch (sectionId) {
     case 'header': {
+      const mode = config.identity.headerMode;
+      if (mode === 'none') return null;
+
+      if (mode === 'hero-card') {
+        const assetPath = getHeroAssetPath(config);
+        const ctaUrl = normalizeUrl(config.heroCard.ctaUrl || config.socials.portfolioUrl);
+        const alt = config.identity.displayName || user;
+        const imgTag = `<img src="${assetPath}" width="100%" alt="${alt}" />`;
+        return ctaUrl
+          ? `<!-- HERO PROFILE CARD -->\n<p align="center">\n  <a href="${ctaUrl}">\n    ${imgTag}\n  </a>\n</p>`
+          : `<!-- HERO PROFILE CARD -->\n<p align="center">\n  ${imgTag}\n</p>`;
+      }
+
+      if (mode === 'custom-image') {
+        const url = config.identity.customBannerUrl.trim();
+        if (!url) return null;
+        const alt = config.identity.customBannerAlt.trim() || config.identity.displayName || user;
+        const link = normalizeUrl(config.identity.customBannerLink);
+        const imgTag = `<img src="${url}" width="100%" alt="${alt}" />`;
+        return link
+          ? `<!-- CUSTOM HEADER BANNER -->\n<p align="center">\n  <a href="${link}">\n    ${imgTag}\n  </a>\n</p>`
+          : `<!-- CUSTOM HEADER BANNER -->\n<p align="center">\n  ${imgTag}\n</p>`;
+      }
+
       if (config.identity.bannerStyle === 'none') return null;
       return `<!-- HEADER BANNER -->\n<p align="center">\n  <img src="${buildHeaderBannerUrl(config)}" width="100%" alt="${config.identity.displayName || user}" />\n</p>`;
     }
@@ -245,6 +318,17 @@ function renderSection(config: ProfileConfig, sectionId: SectionId): string | nu
       return blocks.join('\n\n');
     }
 
+    case 'currentlyWorking': {
+      const cw = config.currentlyWorking;
+      const lines: string[] = [];
+      if (cw.workingOn.trim()) lines.push(`- **Currently working on:** ${cw.workingOn.trim()}`);
+      if (cw.learning.trim()) lines.push(`- **Currently learning:** ${cw.learning.trim()}`);
+      if (cw.collaborateOn.trim()) lines.push(`- **Open to collaborate on:** ${cw.collaborateOn.trim()}`);
+      if (cw.askMeAbout.trim()) lines.push(`- **Ask me about:** ${cw.askMeAbout.trim()}`);
+      if (lines.length === 0) return null;
+      return `### ${cw.heading.trim() || 'Currently Working On'}\n\n${lines.join('\n')}`;
+    }
+
     case 'techStack': {
       const allIcons = config.techStack.categories.flatMap((c) => c.icons).filter(Boolean);
       if (allIcons.length === 0) return null;
@@ -277,6 +361,33 @@ function renderSection(config: ProfileConfig, sectionId: SectionId): string | nu
       });
 
       return `<div align="${align}">\n\n### ${heading}\n\n<p>\n${badgeLines.join('\n')}\n</p>\n\n</div>`;
+    }
+
+    case 'featuredProjects': {
+      const fp = config.featuredProjects;
+      const validItems = fp.items.filter((p) => p.title.trim() || p.repo.trim());
+      if (validItems.length === 0) return null;
+      const heading = fp.heading.trim() || 'Featured Projects';
+
+      if (fp.mode === 'repo-pins') {
+        const pinLines = validItems
+          .filter((p) => p.repo.trim())
+          .map((p) => {
+            const href = normalizeUrl(p.url) || `https://github.com/${user}/${p.repo.trim()}`;
+            return `  <a href="${href}">\n    <img src="${buildRepoPinUrl(config, p.repo, 'dark')}" alt="${p.title || p.repo}" />\n  </a>`;
+          });
+        if (pinLines.length === 0) return null;
+        return `<div align="${align}">\n\n### ${heading}\n\n<p>\n${pinLines.join('\n')}\n</p>\n\n</div>`;
+      }
+
+      const rows = validItems.map((p) => {
+        const name = p.title.trim() || p.repo.trim();
+        const href = normalizeUrl(p.url) || (p.repo.trim() ? `https://github.com/${user}/${p.repo.trim()}` : '');
+        const linked = href ? `[**${name}**](${href})` : `**${name}**`;
+        return `| ${linked} | ${p.description.trim()} | \`${p.tech.trim() || '-'}\` |`;
+      });
+
+      return `### ${heading}\n\n| Project | Description | Tech |\n| :--- | :--- | :--- |\n${rows.join('\n')}`;
     }
 
     case 'focusTable': {
@@ -318,6 +429,11 @@ function renderSection(config: ProfileConfig, sectionId: SectionId): string | nu
       return `<div align="${align}">\n\n${blocks.join('\n\n')}\n\n</div>`;
     }
 
+    case 'activityGraph': {
+      const heading = config.activityGraph.heading.trim() || 'Activity Graph';
+      return `<div align="${align}">\n\n### ${heading}\n\n<p>\n  <img src="${buildActivityGraphUrl(config, 'dark')}" width="100%" alt="GitHub Activity Graph" />\n</p>\n\n</div>`;
+    }
+
     case 'snake': {
       const encodedUser = encodeURIComponent(user);
       return `<div align="${align}">\n  <picture>\n    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/${encodedUser}/${encodedUser}/output/github-contribution-grid-snake-dark.svg" />\n    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/${encodedUser}/${encodedUser}/output/github-contribution-grid-snake.svg" />\n    <img alt="GitHub contribution grid snake animation" src="https://raw.githubusercontent.com/${encodedUser}/${encodedUser}/output/github-contribution-grid-snake-dark.svg" />\n  </picture>\n</div>`;
@@ -332,6 +448,11 @@ function renderSection(config: ProfileConfig, sectionId: SectionId): string | nu
         .join('\n');
 
       return `<div align="${align}">\n\n### ${heading}\n\n<p>\n${anchorLines}\n</p>\n\n</div>`;
+    }
+
+    case 'customMarkdown': {
+      const raw = config.customMarkdown.content.trim();
+      return raw || null;
     }
 
     case 'quote': {
