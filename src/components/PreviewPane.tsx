@@ -1,18 +1,22 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { TECH_MAP } from '../data/techCatalog';
-import { getCopy } from '../i18n/translations';
-import type { Lang, ProfileConfig, SectionId } from '../types/profile';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { TECH_MAP } from '../data/techCatalog.ts';
+import { getCopy } from '../i18n/translations.ts';
+import type { Lang, ProfileConfig, SectionId } from '../types/profile.ts';
+import { generateHeroCardSvg, svgToDataUrl } from '../utils/heroCardSvg.ts';
 import {
+  buildActivityGraphUrl,
   buildFooterBannerUrl,
   buildHeaderBannerUrl,
+  buildRepoPinUrl,
   buildSocialLinks,
   buildStatsCardUrl,
   buildStreakUrl,
   buildTopLangsUrl,
   buildTypingSvgUrl,
   escapeShieldsSegment,
-} from '../utils/markdownGenerator';
-import { IconCheck, IconCode, IconCopy, IconDownload, IconEye, IconMoon, IconSun } from './Icons';
+  normalizeUrl,
+} from '../utils/markdownGenerator.ts';
+import { IconCheck, IconCode, IconCopy, IconDownload, IconEye, IconMoon, IconSun } from './Icons.tsx';
 
 interface SmartImageProps {
   src: string;
@@ -56,12 +60,11 @@ function SmartImage({
       height={height}
       onLoad={() => setStatus('loaded')}
       onError={() => setStatus('error')}
-      className={`${className} ${status === 'loading' ? 'opacity-60' : 'opacity-100'} transition-opacity`}
+      className={`${className} ${status === 'loading' ? 'opacity-65' : 'opacity-100'} transition-opacity`}
     />
   );
 }
 
-/** Safely renders simple Markdown inline tokens (**bold**, *italic*, `code`) without raw HTML injection. */
 function renderInlineMarkdown(text: string): ReactNode[] {
   const tokens = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g);
   return tokens.map((token, idx) => {
@@ -79,7 +82,7 @@ function renderInlineMarkdown(text: string): ReactNode[] {
       return (
         <code
           key={idx}
-          className="px-1.5 py-0.5 rounded bg-black/15 dark:bg-white/10 font-mono text-[0.85em]"
+          className="px-1.5 py-0.5 rounded bg-black/15 font-mono text-[0.85em]"
         >
           {token.slice(1, -1)}
         </code>
@@ -96,7 +99,9 @@ interface PreviewPaneProps {
   copiedMd: boolean;
   onCopyMd: () => void;
   onDownloadMd: () => void;
-  onOpenGuide: (tab: 'stats' | 'snake') => void;
+  onDownloadHeroPng: () => void;
+  onDownloadHeroSvg: () => void;
+  onOpenGuide: (tab: 'hero' | 'stats' | 'snake') => void;
 }
 
 export function PreviewPane({
@@ -106,11 +111,25 @@ export function PreviewPane({
   copiedMd,
   onCopyMd,
   onDownloadMd,
+  onDownloadHeroPng,
+  onDownloadHeroSvg,
   onOpenGuide,
 }: PreviewPaneProps) {
   const t = getCopy(lang);
   const [paneMode, setPaneMode] = useState<'preview' | 'code'>('preview');
   const [ghMode, setGhMode] = useState<'dark' | 'light'>('dark');
+
+  const heroCardDataUrl = useMemo(() => {
+    if (config.identity.headerMode !== 'hero-card') return '';
+    return svgToDataUrl(generateHeroCardSvg(config));
+  }, [
+    config.identity.headerMode,
+    config.identity.displayName,
+    config.identity.githubUsername,
+    config.heroCard,
+    config.theme,
+    config.techStack.categories,
+  ]);
 
   const activeSections = config.sectionOrder.filter((id) => config.enabledSections[id]);
   const alignCls = config.theme.alignment === 'center' ? 'text-center items-center' : 'text-left items-start';
@@ -120,6 +139,65 @@ export function PreviewPane({
   const renderPreviewSection = (id: SectionId) => {
     switch (id) {
       case 'header': {
+        const mode = config.identity.headerMode;
+        if (mode === 'none') return null;
+
+        if (mode === 'hero-card') {
+          return (
+            <div className="space-y-2">
+              <div className="w-full overflow-hidden rounded-xl">
+                <img
+                  src={heroCardDataUrl}
+                  alt={config.identity.displayName || user}
+                  width={840}
+                  height={360}
+                  className="w-full h-auto block"
+                />
+              </div>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={onDownloadHeroPng}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-current/20 text-xs font-medium hover:opacity-80"
+                >
+                  <IconDownload size={12} />
+                  <span>{t.actions.downloadHeroPng}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onDownloadHeroSvg}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-current/20 text-xs font-medium hover:opacity-80"
+                >
+                  <IconDownload size={12} />
+                  <span>{t.actions.downloadHeroSvg}</span>
+                </button>
+              </div>
+            </div>
+          );
+        }
+
+        if (mode === 'custom-image') {
+          const safeUrl = normalizeUrl(config.identity.customBannerUrl);
+          if (!safeUrl) {
+            return (
+              <div className="rounded-lg border border-dashed border-current/25 p-8 text-center text-xs font-mono opacity-75">
+                Custom Banner URL is empty or invalid. Paste an https:// image or GIF URL in the Header tab.
+              </div>
+            );
+          }
+          return (
+            <div className="w-full overflow-hidden rounded-md">
+              <SmartImage
+                src={safeUrl}
+                alt={config.identity.displayName || user}
+                className="w-full h-auto block"
+                fallbackTitle="Custom Banner Image"
+                fallbackNote="Could not load image URL. Check that it is publicly accessible."
+              />
+            </div>
+          );
+        }
+
         if (config.identity.bannerStyle === 'none') return null;
         return (
           <div className="w-full overflow-hidden rounded-md">
@@ -188,6 +266,29 @@ export function PreviewPane({
         );
       }
 
+      case 'currentlyWorking': {
+        const cw = config.currentlyWorking;
+        const rows = [
+          ['Currently working on:', cw.workingOn],
+          ['Currently learning:', cw.learning],
+          ['Open to collaborate on:', cw.collaborateOn],
+          ['Ask me about:', cw.askMeAbout],
+        ].filter(([, val]) => val.trim());
+        if (rows.length === 0) return null;
+        return (
+          <div className="space-y-2.5 text-sm leading-relaxed">
+            <h3 className="text-lg font-semibold">{cw.heading || 'Currently Working On'}</h3>
+            <ul className="list-disc pl-5 space-y-1">
+              {rows.map(([label, val]) => (
+                <li key={label}>
+                  <strong>{label}</strong> {val}
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      }
+
       case 'techStack': {
         const allIcons = config.techStack.categories.flatMap((c) => c.icons).filter(Boolean);
         if (allIcons.length === 0) return null;
@@ -241,6 +342,82 @@ export function PreviewPane({
                 })}
               </div>
             )}
+          </div>
+        );
+      }
+
+      case 'featuredProjects': {
+        const fp = config.featuredProjects;
+        const valid = fp.items.filter((p) => p.title.trim() || p.repo.trim());
+        if (valid.length === 0) return null;
+
+        if (fp.mode === 'repo-pins') {
+          return (
+            <div className={`flex flex-col gap-3 ${alignCls}`}>
+              <h3 className="text-lg font-semibold">{fp.heading || 'Featured Projects'}</h3>
+              <div className={`flex flex-wrap gap-3 ${justifyCls}`}>
+                {valid
+                  .filter((p) => p.repo.trim())
+                  .map((p) => (
+                    <a
+                      key={p.id}
+                      href={normalizeUrl(p.url) || `https://github.com/${user}/${p.repo.trim()}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <SmartImage
+                        src={buildRepoPinUrl(config, p.repo, ghMode)}
+                        alt={p.title || p.repo}
+                        className="max-w-full rounded"
+                        fallbackTitle={p.title || p.repo}
+                        fallbackNote={p.description}
+                      />
+                    </a>
+                  ))}
+              </div>
+            </div>
+          );
+        }
+
+        return (
+          <div className="space-y-3">
+            <h3 className="text-lg font-semibold">{fp.heading || 'Featured Projects'}</h3>
+            <div className="overflow-x-auto">
+              <table className="gh-table w-full text-xs border-collapse text-left">
+                <thead>
+                  <tr>
+                    <th className="px-3 py-2 font-semibold">Project</th>
+                    <th className="px-3 py-2 font-semibold">Description</th>
+                    <th className="px-3 py-2 font-semibold">Tech</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {valid.map((p) => {
+                    const safeUrl = normalizeUrl(p.url);
+                    return (
+                      <tr key={p.id}>
+                        <td className="px-3 py-2 font-semibold whitespace-nowrap">
+                          {safeUrl ? (
+                            <a
+                              href={safeUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="underline"
+                            >
+                              {p.title || p.repo}
+                            </a>
+                          ) : (
+                            p.title || p.repo
+                          )}
+                        </td>
+                        <td className="px-3 py-2">{p.description}</td>
+                        <td className="px-3 py-2 font-mono whitespace-nowrap">{p.tech || '-'}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
         );
       }
@@ -335,11 +512,27 @@ export function PreviewPane({
               <button
                 type="button"
                 onClick={() => onOpenGuide('stats')}
-                className="text-xs text-[#FB923C] hover:underline"
+                className="text-xs text-[var(--s-accent-text)] hover:underline"
               >
                 {t.labels.statsFallbackHint}
               </button>
             )}
+          </div>
+        );
+      }
+
+      case 'activityGraph': {
+        return (
+          <div className={`flex flex-col gap-3 ${alignCls}`}>
+            <h3 className="text-lg font-semibold">
+              {config.activityGraph.heading || 'Activity Graph'}
+            </h3>
+            <SmartImage
+              src={buildActivityGraphUrl(config, ghMode)}
+              alt="GitHub Activity Graph"
+              className="w-full h-auto rounded-md"
+              fallbackTitle="GitHub Activity Graph"
+            />
           </div>
         );
       }
@@ -378,10 +571,56 @@ export function PreviewPane({
                   rel="noreferrer"
                   className="inline-block hover:opacity-90 transition-opacity"
                 >
-                  <img src={item.badgeUrl} alt={item.alt} className="h-6" />
+                  <img
+                    src={item.badgeUrl}
+                    alt={item.alt}
+                    className={config.socials.badgeStyle === 'for-the-badge' ? 'h-7' : 'h-6'}
+                  />
                 </a>
               ))}
             </div>
+          </div>
+        );
+      }
+
+      case 'customMarkdown': {
+        const raw = config.customMarkdown.content.trim();
+        if (!raw) return null;
+        const lines = raw.split('\n');
+        return (
+          <div className="space-y-2 text-sm leading-relaxed">
+            {lines.map((line, i) => {
+              const trimmed = line.trim();
+              if (!trimmed) return null;
+              if (trimmed.startsWith('### ')) {
+                return (
+                  <h3 key={i} className="text-base font-semibold">
+                    {renderInlineMarkdown(trimmed.slice(4))}
+                  </h3>
+                );
+              }
+              if (trimmed.startsWith('> ')) {
+                return (
+                  <blockquote
+                    key={i}
+                    className={`border-l-4 pl-3 py-0.5 italic opacity-85 ${
+                      ghMode === 'dark' ? 'border-[#30363d]' : 'border-[#d0d7de]'
+                    }`}
+                  >
+                    {renderInlineMarkdown(trimmed.slice(2))}
+                  </blockquote>
+                );
+              }
+              if (trimmed.startsWith('- ')) {
+                return (
+                  <div key={i} className="pl-3 flex gap-2">
+                    <span aria-hidden="true">•</span>
+                    <span>{renderInlineMarkdown(trimmed.slice(2))}</span>
+                  </div>
+                );
+              }
+              return <p key={i}>{renderInlineMarkdown(trimmed)}</p>;
+            })}
           </div>
         );
       }
@@ -429,11 +668,11 @@ export function PreviewPane({
   };
 
   return (
-    <main className="flex-1 flex flex-col bg-[#0C0D10] lg:h-[calc(100dvh-3.5rem)] min-w-0">
+    <main className="flex-1 flex flex-col min-w-0 h-full min-h-0">
       {/* Preview Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-[#13151B] border-b border-[#262A34] shrink-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 bg-[var(--s-panel)] border-b border-[var(--s-border)] shrink-0">
         <div
-          className="inline-flex bg-[#0C0D10] p-0.5 rounded-md border border-[#262A34]"
+          className="inline-flex bg-[var(--s-control)] p-0.5 rounded-md border border-[var(--s-border)]"
           role="tablist"
           aria-label="Output mode"
         >
@@ -444,8 +683,8 @@ export function PreviewPane({
             onClick={() => setPaneMode('preview')}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold transition-colors ${
               paneMode === 'preview'
-                ? 'bg-[#1F232D] text-[#F3F4F6]'
-                : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
+                ? 'bg-[var(--s-panel)] text-[var(--s-ink)] shadow-xs'
+                : 'text-[var(--s-muted)] hover:text-[var(--s-ink)]'
             }`}
           >
             <IconEye size={14} />
@@ -458,8 +697,8 @@ export function PreviewPane({
             onClick={() => setPaneMode('code')}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold transition-colors ${
               paneMode === 'code'
-                ? 'bg-[#1F232D] text-[#F3F4F6]'
-                : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
+                ? 'bg-[var(--s-panel)] text-[var(--s-ink)] shadow-xs'
+                : 'text-[var(--s-muted)] hover:text-[var(--s-ink)]'
             }`}
           >
             <IconCode size={14} />
@@ -468,7 +707,7 @@ export function PreviewPane({
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="hidden sm:inline text-xs font-mono text-[#9CA3AF]">
+          <span className="hidden sm:inline text-xs font-mono text-[var(--s-muted)]">
             {markdown.length} chars
           </span>
 
@@ -476,7 +715,7 @@ export function PreviewPane({
             <button
               type="button"
               onClick={() => setGhMode((m) => (m === 'dark' ? 'light' : 'dark'))}
-              className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border border-[#262A34] bg-[#1A1D25] hover:bg-[#232732] text-xs font-medium text-[#E5E7EB]"
+              className="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md border border-[var(--s-border)] bg-[var(--s-control)] hover:bg-[var(--s-control-hover)] text-xs font-medium text-[var(--s-ink)]"
             >
               {ghMode === 'dark' ? <IconMoon size={13} /> : <IconSun size={13} />}
               <span>{ghMode === 'dark' ? t.labels.previewDark : t.labels.previewLight}</span>
@@ -485,15 +724,14 @@ export function PreviewPane({
         </div>
       </div>
 
-      {/* Preview / Code Canvas */}
-      <div className="flex-1 overflow-y-auto p-3 sm:p-6">
+      {/* Independent Scroll Preview Canvas */}
+      <div className="flex-1 overflow-y-auto studio-canvas-dots p-3 sm:p-6">
         {paneMode === 'preview' ? (
           <div
-            className={`max-w-4xl mx-auto rounded-xl border overflow-hidden transition-colors ${
+            className={`max-w-4xl mx-auto rounded-xl border overflow-hidden shadow-md transition-colors ${
               ghMode === 'dark' ? 'gh-preview-dark' : 'gh-preview-light'
             }`}
           >
-            {/* Simulated GitHub File Header */}
             <div
               className={`px-4 py-2.5 border-b text-xs font-mono flex items-center justify-between ${
                 ghMode === 'dark'
@@ -502,12 +740,15 @@ export function PreviewPane({
               }`}
             >
               <span>
-                {user} / <strong className={ghMode === 'dark' ? 'text-[#e6edf3]' : 'text-[#1f2328]'}>README</strong>.md
+                {user} /{' '}
+                <strong className={ghMode === 'dark' ? 'text-[#e6edf3]' : 'text-[#1f2328]'}>
+                  README
+                </strong>
+                .md
               </span>
               <span>{activeSections.length} sections</span>
             </div>
 
-            {/* Rendered README Sections */}
             <div className="p-4 sm:p-8 space-y-6">
               {activeSections.length === 0 ? (
                 <div className="py-12 text-center text-sm opacity-75">
@@ -535,14 +776,14 @@ export function PreviewPane({
             </div>
           </div>
         ) : (
-          <div className="max-w-4xl mx-auto rounded-xl border border-[#262A34] bg-[#13151B] overflow-hidden">
-            <div className="flex items-center justify-between px-4 py-2.5 border-b border-[#262A34]">
-              <span className="text-xs font-mono text-[#9CA3AF]">README.md</span>
+          <div className="max-w-4xl mx-auto rounded-xl border border-[var(--s-border)] bg-[var(--s-panel)] overflow-hidden shadow-sm">
+            <div className="flex items-center justify-between px-4 py-2.5 border-b border-[var(--s-border)]">
+              <span className="text-xs font-mono text-[var(--s-muted)]">README.md</span>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={onDownloadMd}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-[#262A34] bg-[#1A1D25] hover:bg-[#232732] text-xs font-medium text-[#E5E7EB]"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-[var(--s-border)] bg-[var(--s-control)] hover:bg-[var(--s-control-hover)] text-xs font-medium text-[var(--s-ink)]"
                 >
                   <IconDownload size={13} />
                   <span>{t.actions.downloadMd}</span>
@@ -550,14 +791,14 @@ export function PreviewPane({
                 <button
                   type="button"
                   onClick={onCopyMd}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#D94E07] hover:bg-[#EA580C] text-xs font-semibold text-white"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[var(--s-accent)] hover:bg-[var(--s-accent-hover)] text-xs font-semibold text-white"
                 >
                   {copiedMd ? <IconCheck size={13} /> : <IconCopy size={13} />}
                   <span>{copiedMd ? t.actions.copied : t.actions.copyMd}</span>
                 </button>
               </div>
             </div>
-            <pre className="p-4 text-xs font-mono text-[#E5E7EB] overflow-x-auto leading-relaxed whitespace-pre-wrap break-all">
+            <pre className="p-4 text-xs font-mono text-[var(--s-ink)] overflow-x-auto leading-relaxed whitespace-pre-wrap break-all">
               <code>{markdown}</code>
             </pre>
           </div>
