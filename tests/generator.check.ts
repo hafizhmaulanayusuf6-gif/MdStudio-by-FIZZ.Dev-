@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { applyTemplatePreset, createDefaultConfig } from '../src/data/presets.ts';
-import { escapeXml, generateHeroCardSvg } from '../src/utils/heroCardSvg.ts';
+import { computeCoverResize, escapeXml, generateHeroCardSvg } from '../src/utils/heroCardSvg.ts';
 import {
   escapeHtml,
   escapeMdCell,
@@ -172,4 +172,9 @@ const badSocialMd = generateReadmeMarkdown(badSocial);
 assert.ok(!badSocialMd.includes('href=""'));
 assert.ok(!badSocialMd.includes('badge/portfolio--'));
 
-console.log('ALL 18 MDSTUDIO V2 + SECURITY REGRESSION CHECKS PASSED');
+// 19. Cover resize keeps full Retina width for portrait, 4:3, and 16:9 photos
+assert.deepEqual(computeCoverResize(1080, 1920, 1680, 720), { width: 1080, height: 1920 });
+assert.deepEqual(computeCoverResize(4000, 3000, 1680, 720), { width: 1680, height: 1260 });
+assert.deepEqual(computeCoverResize(1920, 1080, 1680, 720), { width: 1680, height: 945 });
+
+console.log('ALL 19 MDSTUDIO V2 + SECURITY REGRESSION CHECKS PASSED');

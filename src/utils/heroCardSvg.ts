@@ -203,11 +203,33 @@ export function svgToDataUrl(svg: string): string {
   return `data:image/svg+xml;base64,${btoa(binary)}`;
 }
 
+export function computeCoverResize(
+  srcW: number,
+  srcH: number,
+  minTargetW: number,
+  minTargetH: number,
+  maxSide = 2400
+): { width: number; height: number } {
+  const safeW = Math.max(1, srcW);
+  const safeH = Math.max(1, srcH);
+  // Cover-fit keeps enough pixels to fill the 2x Retina slot without upscaling small sources
+  let scale = Math.min(1, Math.max(minTargetW / safeW, minTargetH / safeH));
+  const longest = Math.max(safeW, safeH);
+  if (longest * scale > maxSide) {
+    scale = maxSide / longest;
+  }
+  return {
+    width: Math.max(1, Math.round(safeW * scale)),
+    height: Math.max(1, Math.round(safeH * scale)),
+  };
+}
+
 export function compressUploadedImage(
   file: File,
-  maxWidth: number,
-  maxHeight: number,
-  quality = 0.85
+  targetW: number,
+  targetH: number,
+  quality = 0.92,
+  mode: 'cover' | 'square' = 'cover'
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     if (!file.type.startsWith('image/')) {
@@ -218,15 +240,36 @@ export function compressUploadedImage(
     const img = new Image();
     img.onload = () => {
       try {
-        const scale = Math.min(1, maxWidth / img.width, maxHeight / img.height);
-        const targetW = Math.max(1, Math.round(img.width * scale));
-        const targetH = Math.max(1, Math.round(img.height * scale));
         const canvas = document.createElement('canvas');
-        canvas.width = targetW;
-        canvas.height = targetH;
+        let sx = 0;
+        let sy = 0;
+        let sw = img.width;
+        let sh = img.height;
+        let outW: number;
+        let outH: number;
+
+        if (mode === 'square') {
+          const side = Math.min(img.width, img.height);
+          sx = (img.width - side) / 2;
+          sy = (img.height - side) / 2;
+          sw = side;
+          sh = side;
+          const dim = Math.max(1, Math.min(targetW, side));
+          outW = dim;
+          outH = dim;
+        } else {
+          const resized = computeCoverResize(img.width, img.height, targetW, targetH);
+          outW = resized.width;
+          outH = resized.height;
+        }
+
+        canvas.width = outW;
+        canvas.height = outH;
         const ctx = canvas.getContext('2d');
         if (!ctx) throw new Error('CANVAS_UNAVAILABLE');
-        ctx.drawImage(img, 0, 0, targetW, targetH);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
         const webp = canvas.toDataURL('image/webp', quality);
         if (webp.startsWith('data:image/webp')) {
           resolve(webp);
@@ -235,7 +278,7 @@ export function compressUploadedImage(
         // Fallback for browsers without WebP encode: fill white behind transparent PNGs
         ctx.globalCompositeOperation = 'destination-over';
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, targetW, targetH);
+        ctx.fillRect(0, 0, outW, outH);
         resolve(canvas.toDataURL('image/jpeg', quality));
       } catch (err) {
         reject(err);
@@ -251,13 +294,13 @@ export function compressUploadedImage(
   });
 }
 
-export async function fetchImageAsDataUrl(url: string, maxSize = 240): Promise<string | null> {
+export async function fetchImageAsDataUrl(url: string, maxSize = 320): Promise<string | null> {
   try {
     const res = await fetch(url);
     if (!res.ok) return null;
     const blob = await res.blob();
     const file = new File([blob], 'avatar.jpg', { type: blob.type || 'image/jpeg' });
-    return await compressUploadedImage(file, maxSize, maxSize, 0.86);
+    return await compressUploadedImage(file, maxSize, maxSize, 0.92, 'square');
   } catch {
     return null;
   }
@@ -277,6 +320,8 @@ export function renderHeroCardPngBlob(config: ProfileConfig): Promise<Blob> {
         reject(new Error('CANVAS_UNAVAILABLE'));
         return;
       }
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(img, 0, 0, 1680, 720);
       canvas.toBlob(
         (blob) => {

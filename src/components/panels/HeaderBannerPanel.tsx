@@ -75,7 +75,7 @@ export function HeaderBannerPanel({
     setLoadingGh(true);
     try {
       const data = await fetchGitHubProfile(config.identity.githubUsername);
-      const fetchedAvatar = data.avatarUrl ? await fetchImageAsDataUrl(data.avatarUrl, 240) : null;
+      const fetchedAvatar = data.avatarUrl ? await fetchImageAsDataUrl(data.avatarUrl, 320) : null;
 
       onChange((prev) => {
         const nextParagraphs = data.bio
@@ -134,7 +134,7 @@ export function HeaderBannerPanel({
   const handleUploadAvatar = async (file: File) => {
     setPhotoError(null);
     try {
-      const dataUrl = await compressUploadedImage(file, 240, 240, 0.86);
+      const dataUrl = await compressUploadedImage(file, 320, 320, 0.92, 'square');
       onChange((prev) => ({
         ...prev,
         heroCard: { ...prev.heroCard, avatarDataUrl: dataUrl },
@@ -148,7 +148,7 @@ export function HeaderBannerPanel({
   const handleUploadCover = async (file: File) => {
     setPhotoError(null);
     try {
-      const dataUrl = await compressUploadedImage(file, 1200, 600, 0.85);
+      const dataUrl = await compressUploadedImage(file, 1680, 720, 0.92, 'cover');
       onChange((prev) => ({
         ...prev,
         heroCard: { ...prev.heroCard, coverDataUrl: dataUrl },
@@ -164,7 +164,7 @@ export function HeaderBannerPanel({
     setLoadingAvatar(true);
     try {
       const avatarUrl = await fetchGitHubAvatarUrl(config.identity.githubUsername);
-      const dataUrl = avatarUrl ? await fetchImageAsDataUrl(avatarUrl, 240) : null;
+      const dataUrl = avatarUrl ? await fetchImageAsDataUrl(avatarUrl, 320) : null;
       if (!dataUrl) {
         setPhotoError(t.messages.errNetwork);
       } else {
