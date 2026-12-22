@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { EditorSidebar, type EditorTab } from './components/EditorSidebar.tsx';
 import { PreviewPane } from './components/PreviewPane.tsx';
 import { SetupGuideModal, type GuideTab } from './components/SetupGuideModal.tsx';
@@ -44,9 +44,19 @@ export function App() {
     [config.stats.snakeBranch]
   );
 
+  const warnedStorageRef = useRef(false);
+
   useEffect(() => {
-    saveConfigToStorage(config);
-  }, [config]);
+    const status = saveConfigToStorage(config);
+    if (status === 'stripped-photos') {
+      if (!warnedStorageRef.current) {
+        warnedStorageRef.current = true;
+        setToast(getCopy(lang).messages.storageFullPhotos);
+      }
+    } else if (status === 'saved') {
+      warnedStorageRef.current = false;
+    }
+  }, [config, lang]);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-studio-theme', studioTheme);
@@ -130,12 +140,20 @@ export function App() {
   };
 
   const handleImportJson = async (file: File) => {
-    const text = await file.text();
-    const res = parseImportedJson(text);
-    if (res.ok) {
-      setConfig(res.config);
-      notify(t.messages.importSuccess);
-    } else {
+    if (file.size > 5 * 1024 * 1024) {
+      notify(t.messages.importInvalid);
+      return;
+    }
+    try {
+      const text = await file.text();
+      const res = parseImportedJson(text);
+      if (res.ok) {
+        setConfig(res.config);
+        notify(t.messages.importSuccess);
+      } else {
+        notify(t.messages.importInvalid);
+      }
+    } catch {
       notify(t.messages.importInvalid);
     }
   };

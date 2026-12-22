@@ -2,11 +2,15 @@ import assert from 'node:assert/strict';
 import { applyTemplatePreset, createDefaultConfig } from '../src/data/presets.ts';
 import { escapeXml, generateHeroCardSvg } from '../src/utils/heroCardSvg.ts';
 import {
+  escapeHtml,
+  escapeMdCell,
   escapeShieldsSegment,
   generateReadmeMarkdown,
   generateSnakeWorkflow,
+  getHeroAssetPath,
   normalizeHandle,
   normalizeStatsBaseUrl,
+  normalizeUrl,
 } from '../src/utils/markdownGenerator.ts';
 import {
   decodeConfigFromHash,
@@ -25,20 +29,21 @@ assert.equal(normalizeHandle('https://instagram.com/hafizhmaulanayusuf_/'), 'haf
 
 // 3. Custom Vercel stats base URL trims trailing slashes & falls back cleanly
 assert.equal(
-  normalizeStatsBaseUrl('https://github-readme-stats-ten-gamma-49.vercel.app/'),
-  'https://github-readme-stats-ten-gamma-49.vercel.app'
+  normalizeStatsBaseUrl('https://stats.example.vercel.app/'),
+  'https://stats.example.vercel.app'
 );
 assert.equal(normalizeStatsBaseUrl(''), 'https://github-readme-stats.vercel.app');
+assert.equal(normalizeUrl('javascript:alert(1)'), '');
 
 // 4. Stats theme, hideBorder, borderRadius & social badge style
 const cfg = createDefaultConfig();
-cfg.stats.customStatsBaseUrl = 'https://github-readme-stats-ten-gamma-49.vercel.app/';
+cfg.stats.customStatsBaseUrl = 'https://stats.example.vercel.app/';
 cfg.stats.statsTheme = 'tokyonight';
 cfg.stats.hideBorder = true;
 cfg.stats.borderRadius = 12;
 cfg.socials.badgeStyle = 'for-the-badge';
 const md = generateReadmeMarkdown(cfg);
-assert.ok(md.includes('https://github-readme-stats-ten-gamma-49.vercel.app/api?username=hafizhmaulanayusuf6-gif'));
+assert.ok(md.includes('https://stats.example.vercel.app/api?username=hafizhmaulanayusuf6-gif'));
 assert.ok(md.includes('&theme=tokyonight&hide_border=true&border_radius=12'));
 assert.ok(md.includes('style=for-the-badge'));
 assert.ok(md.includes('%40hafizhmaulanayusuf__'));
@@ -96,7 +101,7 @@ assert.ok(showcaseMd.includes('Featured Projects'));
 // 10. Featured Projects repo-pins mode uses custom Vercel stats URL
 showcase.featuredProjects.mode = 'repo-pins';
 const pinMd = generateReadmeMarkdown(showcase);
-assert.ok(pinMd.includes('https://github-readme-stats-ten-gamma-49.vercel.app/api/pin/?username='));
+assert.ok(pinMd.includes('https://stats.example.vercel.app/api/pin/?username='));
 
 // 11. Custom Markdown block renders when enabled
 showcase.enabledSections.customMarkdown = true;
@@ -119,12 +124,52 @@ assert.equal(migrated.identity.githubUsername, 'legacyuser');
 assert.ok(migrated.sectionOrder.includes('featuredProjects'));
 assert.ok(migrated.heroCard.layout === 'top');
 
-// 14. JSON validation & Snake workflow branch
+// 14. JSON validation & Snake workflow branch safety (YAML quoting + newline strip)
 assert.equal(parseImportedJson('{bad json').ok, false);
 assert.equal(parseImportedJson('{}').ok, false);
 assert.equal(parseImportedJson(JSON.stringify(heroCfg)).ok, true);
-const yml = generateSnakeWorkflow('master');
-assert.ok(yml.includes('- master'));
+const yml = generateSnakeWorkflow('feat: main\n- injected');
+assert.ok(yml.includes('- "feat: main - injected"'));
 assert.ok(yml.includes('Platane/snk/svg-only@v3'));
 
-console.log('ALL 14 MDSTUDIO V2 CHECKS PASSED');
+// 15. Security regression: SVG injection via avatarDataUrl/coverDataUrl/hex is blocked
+const evilCfg = createDefaultConfig();
+evilCfg.heroCard.avatarDataUrl = 'data:image/jpeg;base64,"/><script>alert(1)</script><image href="';
+evilCfg.heroCard.coverDataUrl = 'data:image/svg+xml;base64,PHN2Zz48c2NyaXB0Pjwvc2NyaXB0Pjwvc3ZnPg==';
+evilCfg.theme.gradEnd = '000"/><script>alert(1)</script>';
+const safeSvg = generateHeroCardSvg(evilCfg);
+assert.ok(!safeSvg.includes('<script>'));
+assert.ok(!safeSvg.includes('data:image/svg+xml'));
+
+// 16. Security & crash regression: corrupted null fields & hash-injected photos do not crash
+const corrupted = mergeWithDefaults({
+  identity: { typingLines: null, githubUsername: 999 },
+  heroCard: { avatarDataUrl: null, metrics: [null] },
+  techStack: { categories: [null, { title: 'OK', icons: ['flutter', 42] }] },
+  theme: { gradEnd: 'not-a-hex' },
+});
+assert.ok(Array.isArray(corrupted.identity.typingLines));
+assert.equal(corrupted.theme.gradEnd, 'f97316');
+assert.ok(generateReadmeMarkdown(corrupted).length > 0);
+const hashWithPhoto = btoa(JSON.stringify({ identity: {}, heroCard: { avatarDataUrl: 'data:image/png;base64,AAAA' } }));
+assert.equal(decodeConfigFromHash(hashWithPhoto)?.heroCard.avatarDataUrl, '');
+
+// 17. HTML & Markdown escaping + hero asset path extension fallback
+assert.equal(escapeHtml('List<String> "A" & B'), 'List&lt;String&gt; &quot;A&quot; &amp; B');
+assert.equal(escapeMdCell('A | B\nC'), 'A \\| B C');
+const escCfg = createDefaultConfig();
+escCfg.identity.headerMode = 'custom-image';
+escCfg.identity.customBannerUrl = 'javascript:alert(1)';
+assert.ok(!generateReadmeMarkdown(escCfg).includes('javascript:alert(1)'));
+escCfg.heroCard.assetPath = './assets/custom-hero';
+escCfg.heroCard.exportFormat = 'png';
+assert.equal(getHeroAssetPath(escCfg), './assets/custom-hero.png');
+
+// 18. Invalid portfolioUrl does not emit broken badge or empty href=""
+const badSocial = createDefaultConfig();
+badSocial.socials.portfolioUrl = 'javascript:alert(1)';
+const badSocialMd = generateReadmeMarkdown(badSocial);
+assert.ok(!badSocialMd.includes('href=""'));
+assert.ok(!badSocialMd.includes('badge/portfolio--'));
+
+console.log('ALL 18 MDSTUDIO V2 + SECURITY REGRESSION CHECKS PASSED');

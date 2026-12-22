@@ -1,6 +1,19 @@
 import { TECH_MAP } from '../data/techCatalog.ts';
 import type { CoverPosition, HeroCardBackdrop, ProfileConfig } from '../types/profile.ts';
 
+export const SAFE_IMAGE_DATA_URL_RE =
+  /^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
+
+export function sanitizeHex(raw: unknown, fallback: string): string {
+  if (typeof raw !== 'string') return fallback;
+  const clean = raw.replace(/^#/, '').trim();
+  return /^[0-9a-fA-F]{6}$/.test(clean) ? clean.toLowerCase() : fallback;
+}
+
+export function isSafeImageDataUrl(raw: unknown): raw is string {
+  return typeof raw === 'string' && SAFE_IMAGE_DATA_URL_RE.test(raw);
+}
+
 export function escapeXml(raw: string): string {
   return String(raw)
     .replace(/&/g, '&amp;')
@@ -37,8 +50,8 @@ export function generateHeroCardSvg(config: ProfileConfig): string {
   const muted = isLight ? '#5b6370' : '#9ca3af';
   const border = isLight ? '#e2e5eb' : '#262c38';
   const chipBg = isLight ? '#f3f4f6' : '#1b202b';
-  const accent = `#${theme.gradEnd || 'ea580c'}`;
-  const pillBg = isLight ? '#111827' : `#${theme.primary || 'c2410c'}`;
+  const accent = `#${sanitizeHex(theme.gradEnd, 'ea580c')}`;
+  const pillBg = isLight ? '#111827' : `#${sanitizeHex(theme.primary, 'c2410c')}`;
   const [c0, c1, c2, c3] = BACKDROP_PALETTES[heroCard.backdrop] ?? BACKDROP_PALETTES['misty-mountain'];
 
   const displayName = identity.displayName.trim() || identity.githubUsername.trim() || 'Developer';
@@ -57,8 +70,10 @@ export function generateHeroCardSvg(config: ProfileConfig): string {
   const metrics = heroCard.metrics.slice(0, 3);
   const ctaLabel = heroCard.ctaLabel.trim() || 'Get in touch';
   const par = getPreserveAspectRatio(heroCard.coverPosition);
-  const hasCover = heroCard.coverDataUrl.startsWith('data:image/');
-  const hasAvatar = heroCard.avatarDataUrl.startsWith('data:image/');
+  const hasCover = isSafeImageDataUrl(heroCard.coverDataUrl);
+  const hasAvatar = isSafeImageDataUrl(heroCard.avatarDataUrl);
+  const safeCoverHref = hasCover ? escapeXml(heroCard.coverDataUrl) : '';
+  const safeAvatarHref = hasAvatar ? escapeXml(heroCard.avatarDataUrl) : '';
 
   const renderToolsGroup = (x: number, y: number) => {
     let cursor = 0;
@@ -91,7 +106,7 @@ export function generateHeroCardSvg(config: ProfileConfig): string {
 
   if (heroCard.layout === 'top') {
     const coverLayer = hasCover
-      ? `<image href="${heroCard.coverDataUrl}" x="0" y="0" width="840" height="225" preserveAspectRatio="${par}"/>`
+      ? `<image href="${safeCoverHref}" x="0" y="0" width="840" height="225" preserveAspectRatio="${par}"/>`
       : `<rect width="840" height="225" fill="url(#skyTop)"/>
          <path d="M0,158 Q130,92 260,140 T530,102 T765,38 L840,74 L840,225 L0,225 Z" fill="${c2}" opacity="0.58"/>
          <path d="M0,178 Q175,122 345,165 T665,70 L840,122 L840,225 L0,225 Z" fill="${c3}" opacity="0.74"/>
@@ -99,7 +114,7 @@ export function generateHeroCardSvg(config: ProfileConfig): string {
 
     const avatarLayer = hasAvatar
       ? `<circle cx="88" cy="142" r="39" fill="${bg}"/>
-         <image href="${heroCard.avatarDataUrl}" x="53" y="107" width="70" height="70" clip-path="url(#avatarClipTop)" preserveAspectRatio="xMidYMid slice"/>
+         <image href="${safeAvatarHref}" x="53" y="107" width="70" height="70" clip-path="url(#avatarClipTop)" preserveAspectRatio="xMidYMid slice"/>
          <circle cx="88" cy="142" r="35" fill="none" stroke="${border}" stroke-width="1.5"/>`
       : `<circle cx="88" cy="142" r="39" fill="${bg}"/>
          <circle cx="88" cy="142" r="34" fill="${accent}"/>
@@ -137,13 +152,13 @@ export function generateHeroCardSvg(config: ProfileConfig): string {
 
   // SIDE SPLIT ("Bottom" editorial card reference)
   const splitCoverLayer = hasCover
-    ? `<image href="${heroCard.coverDataUrl}" x="300" y="0" width="540" height="360" preserveAspectRatio="${par}"/>`
+    ? `<image href="${safeCoverHref}" x="300" y="0" width="540" height="360" preserveAspectRatio="${par}"/>`
     : `<rect x="300" y="0" width="540" height="360" fill="url(#skySplit)"/>
        <path d="M350,360 L540,145 L665,224 L792,34 L840,72 L840,360 Z" fill="${c2}" opacity="0.64"/>
        <path d="M405,360 L592,192 L722,124 L840,166 L840,360 Z" fill="${c3}" opacity="0.82"/>`;
 
   const splitAvatarLayer = hasAvatar
-    ? `<image href="${heroCard.avatarDataUrl}" x="52" y="48" width="72" height="72" clip-path="url(#avatarClipSplit)" preserveAspectRatio="xMidYMid slice"/>
+    ? `<image href="${safeAvatarHref}" x="52" y="48" width="72" height="72" clip-path="url(#avatarClipSplit)" preserveAspectRatio="xMidYMid slice"/>
        <circle cx="88" cy="84" r="36" fill="none" stroke="${border}" stroke-width="1.5"/>`
     : `<circle cx="88" cy="84" r="36" fill="${accent}"/>
        <text x="88" y="93" text-anchor="middle" fill="#ffffff" font-size="22" font-weight="800" font-family="Plus Jakarta Sans, system-ui, sans-serif">${escapeXml(initials)}</text>`;
@@ -212,6 +227,15 @@ export function compressUploadedImage(
         const ctx = canvas.getContext('2d');
         if (!ctx) throw new Error('CANVAS_UNAVAILABLE');
         ctx.drawImage(img, 0, 0, targetW, targetH);
+        const webp = canvas.toDataURL('image/webp', quality);
+        if (webp.startsWith('data:image/webp')) {
+          resolve(webp);
+          return;
+        }
+        // Fallback for browsers without WebP encode: fill white behind transparent PNGs
+        ctx.globalCompositeOperation = 'destination-over';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, targetW, targetH);
         resolve(canvas.toDataURL('image/jpeg', quality));
       } catch (err) {
         reject(err);

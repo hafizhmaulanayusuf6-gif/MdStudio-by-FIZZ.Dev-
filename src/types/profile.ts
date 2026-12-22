@@ -133,7 +133,6 @@ export interface ProfileConfig {
     bannerHeight: number;
     bannerFontSize: number;
     customBannerUrl: string;
-    customBannerAlt: string;
     customBannerLink: string;
     footerStyle: BannerStyle;
     typingLines: string[];

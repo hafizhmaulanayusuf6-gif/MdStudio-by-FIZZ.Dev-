@@ -166,7 +166,6 @@ export function createDefaultConfig(): ProfileConfig {
       bannerHeight: 200,
       bannerFontSize: 42,
       customBannerUrl: '',
-      customBannerAlt: 'Profile Banner',
       customBannerLink: '',
       footerStyle: 'waving',
       typingLines: [

@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getCopy } from '../i18n/translations.ts';
 import type { Lang, StudioTheme } from '../types/profile.ts';
 import {
@@ -50,19 +50,39 @@ export function TopBar({
 }: TopBarProps) {
   const t = getCopy(lang);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    const onClick = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('mousedown', onClick);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('mousedown', onClick);
+    };
+  }, [menuOpen]);
 
   return (
     <header className="sticky top-0 z-30 h-[52px] shrink-0 bg-[var(--s-panel)] border-b border-[var(--s-border)] px-3 sm:px-4 flex items-center justify-between gap-2">
       {/* Brand */}
-      <div className="flex items-center gap-2.5 min-w-0">
+      <div className="flex items-center gap-2 shrink-0">
         <div
           className="w-7 h-7 rounded-md bg-[var(--s-accent)] text-white font-mono font-bold text-xs flex items-center justify-center shrink-0 select-none"
           aria-hidden="true"
         >
           M
         </div>
-        <div className="flex items-baseline gap-1.5 truncate">
-          <h1 className="text-sm sm:text-base font-bold tracking-tight text-[var(--s-ink)]">
+        <div className="flex items-baseline gap-1.5">
+          <h1 className="sr-only sm:not-sr-only text-sm sm:text-base font-bold tracking-tight text-[var(--s-ink)]">
             MdStudio
           </h1>
           <span className="text-xs font-mono text-[var(--s-accent-text)] hidden sm:inline">
@@ -73,7 +93,7 @@ export function TopBar({
 
       {/* Mobile Edit / Preview Switcher */}
       <div
-        className="flex lg:hidden items-center bg-[var(--s-control)] p-0.5 rounded-md border border-[var(--s-border)]"
+        className="flex lg:hidden items-center bg-[var(--s-control)] p-0.5 rounded-md border border-[var(--s-border)] shrink-0"
         role="tablist"
         aria-label="Workspace view"
       >
@@ -82,7 +102,7 @@ export function TopBar({
           role="tab"
           aria-selected={mobileView === 'editor'}
           onClick={() => onChangeMobileView('editor')}
-          className={`px-3 py-1 text-xs font-semibold rounded transition-colors ${
+          className={`px-2 sm:px-3 py-1 text-xs font-semibold rounded transition-colors ${
             mobileView === 'editor'
               ? 'bg-[var(--s-panel)] text-[var(--s-ink)] shadow-xs'
               : 'text-[var(--s-muted)] hover:text-[var(--s-ink)]'
@@ -95,7 +115,7 @@ export function TopBar({
           role="tab"
           aria-selected={mobileView === 'preview'}
           onClick={() => onChangeMobileView('preview')}
-          className={`px-3 py-1 text-xs font-semibold rounded transition-colors ${
+          className={`px-2 sm:px-3 py-1 text-xs font-semibold rounded transition-colors ${
             mobileView === 'preview'
               ? 'bg-[var(--s-panel)] text-[var(--s-ink)] shadow-xs'
               : 'text-[var(--s-muted)] hover:text-[var(--s-ink)]'
@@ -208,10 +228,104 @@ export function TopBar({
           <span className="hidden xl:inline">{t.actions.downloadMd}</span>
         </button>
 
+        {/* Compact Overflow Menu for Mobile & Tablet (< lg) */}
+        <div ref={menuRef} className="relative lg:hidden">
+          <button
+            type="button"
+            aria-label="More actions"
+            aria-expanded={menuOpen}
+            aria-haspopup="menu"
+            onClick={() => setMenuOpen((o) => !o)}
+            className="inline-flex items-center justify-center h-8 sm:h-9 w-8 sm:w-9 rounded-md border border-[var(--s-border)] bg-[var(--s-control)] hover:bg-[var(--s-control-hover)] text-sm font-bold text-[var(--s-ink)] transition-colors"
+          >
+            ...
+          </button>
+
+          {menuOpen && (
+            <div
+              role="menu"
+              className="absolute right-0 mt-1.5 w-48 rounded-lg border border-[var(--s-border)] bg-[var(--s-panel)] shadow-lg py-1 z-40"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onOpenGuide();
+                }}
+                className="w-full px-3 py-2 text-left text-xs text-[var(--s-ink)] hover:bg-[var(--s-control-hover)] flex items-center gap-2"
+              >
+                <IconBook size={14} className="text-[var(--s-accent-text)]" />
+                <span>{t.actions.setupGuide}</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onDownloadMd();
+                }}
+                className="w-full px-3 py-2 text-left text-xs text-[var(--s-ink)] hover:bg-[var(--s-control-hover)] flex items-center gap-2"
+              >
+                <IconDownload size={14} />
+                <span>{t.actions.downloadMd}</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onShareLink();
+                }}
+                className="w-full px-3 py-2 text-left text-xs text-[var(--s-ink)] hover:bg-[var(--s-control-hover)] flex items-center gap-2"
+              >
+                <IconLink size={14} />
+                <span>{t.actions.shareLink}</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onExportJson();
+                }}
+                className="w-full px-3 py-2 text-left text-xs text-[var(--s-ink)] hover:bg-[var(--s-control-hover)] flex items-center gap-2"
+              >
+                <IconDownload size={14} />
+                <span>{t.actions.exportJson}</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  fileInputRef.current?.click();
+                }}
+                className="w-full px-3 py-2 text-left text-xs text-[var(--s-ink)] hover:bg-[var(--s-control-hover)] flex items-center gap-2"
+              >
+                <IconUpload size={14} />
+                <span>{t.actions.importJson}</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onReset();
+                }}
+                className="w-full px-3 py-2 text-left text-xs text-[var(--s-danger)] hover:bg-[var(--s-control-hover)] flex items-center gap-2 border-t border-[var(--s-border)] mt-1 pt-2"
+              >
+                <IconReset size={14} />
+                <span>{t.actions.reset}</span>
+              </button>
+            </div>
+          )}
+        </div>
+
         <button
           type="button"
           onClick={onCopyMd}
-          className="inline-flex items-center gap-1.5 h-8 sm:h-9 px-3 rounded-md bg-[var(--s-accent)] hover:bg-[var(--s-accent-hover)] active:translate-y-px text-xs font-semibold text-white whitespace-nowrap transition-all"
+          className="inline-flex items-center gap-1.5 h-8 sm:h-9 px-2.5 sm:px-3 rounded-md bg-[var(--s-accent)] hover:bg-[var(--s-accent-hover)] active:translate-y-px text-xs font-semibold text-white whitespace-nowrap transition-all"
         >
           {copiedMd ? <IconCheck size={14} /> : <IconCopy size={14} />}
           <span className="sm:hidden">{copiedMd ? t.actions.copied : 'Copy'}</span>

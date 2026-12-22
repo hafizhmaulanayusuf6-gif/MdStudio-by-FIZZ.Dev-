@@ -16,7 +16,7 @@ export interface GitHubAutoFillResult {
   topProjects: ProjectItem[];
 }
 
-export async function fetchGitHubProfile(rawUsername: string): Promise<GitHubAutoFillResult> {
+async function fetchGitHubUserJson(rawUsername: string) {
   const username = rawUsername.trim().replace(/^@+/, '');
   if (!username) {
     throw new Error('EMPTY_USERNAME');
@@ -30,7 +30,16 @@ export async function fetchGitHubProfile(rawUsername: string): Promise<GitHubAut
   if (userRes.status === 403) throw new Error('RATE_LIMITED');
   if (!userRes.ok) throw new Error('NETWORK_ERROR');
 
-  const user = await userRes.json();
+  return { username, user: await userRes.json() };
+}
+
+export async function fetchGitHubAvatarUrl(rawUsername: string): Promise<string> {
+  const { user } = await fetchGitHubUserJson(rawUsername);
+  return typeof user.avatar_url === 'string' ? user.avatar_url : '';
+}
+
+export async function fetchGitHubProfile(rawUsername: string): Promise<GitHubAutoFillResult> {
+  const { username, user } = await fetchGitHubUserJson(rawUsername);
 
   let detectedIcons: string[] = [];
   let topProjects: ProjectItem[] = [];

@@ -3,6 +3,18 @@ import type { ProfileConfig, SectionId } from '../types/profile.ts';
 
 export const DEFAULT_STATS_BASE_URL = 'https://github-readme-stats.vercel.app';
 
+export function escapeHtml(value: string): string {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+export function escapeMdCell(value: string): string {
+  return String(value).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ').trim();
+}
+
 export function escapeShieldsSegment(value: string): string {
   return encodeURIComponent(
     value
@@ -31,21 +43,27 @@ export function normalizeHandle(raw: string): string {
 export function normalizeUrl(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return '';
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
-  return `https://${trimmed}`;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed) && !/^https?:/i.test(trimmed)) return '';
+  const withProto = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(withProto);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : '';
+  } catch {
+    return '';
+  }
 }
 
 export function normalizeStatsBaseUrl(raw: string): string {
-  const trimmed = raw.trim().replace(/\/+$/, '');
-  if (!trimmed) return DEFAULT_STATS_BASE_URL;
-  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  const normalized = normalizeUrl(raw).replace(/\/+$/, '');
+  return normalized || DEFAULT_STATS_BASE_URL;
 }
 
 export function getHeroAssetPath(config: ProfileConfig): string {
   const ext = config.heroCard.exportFormat === 'svg' ? 'svg' : 'png';
   const raw = config.heroCard.assetPath.trim();
   if (!raw) return `./assets/hero-card.${ext}`;
-  return raw.replace(/\.(png|svg)$/i, `.${ext}`);
+  if (/\.(png|svg)$/i.test(raw)) return raw.replace(/\.(png|svg)$/i, `.${ext}`);
+  return `${raw.replace(/\/+$/, '')}.${ext}`;
 }
 
 export function buildHeaderBannerUrl(config: ProfileConfig): string {
@@ -163,12 +181,12 @@ export function buildSocialLinks(config: ProfileConfig): Array<{
     });
   }
 
-  if (s.portfolioUrl.trim()) {
-    const url = normalizeUrl(s.portfolioUrl);
-    const display = url.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+  const portfolioUrl = normalizeUrl(s.portfolioUrl);
+  if (portfolioUrl) {
+    const display = portfolioUrl.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
     items.push({
       key: 'portfolio',
-      href: url,
+      href: portfolioUrl,
       badgeUrl: `https://img.shields.io/badge/portfolio-${escapeShieldsSegment(display)}-${config.theme.primary}?style=${style}&logo=vercel&logoColor=white&labelColor=0d1117`,
       alt: 'Portfolio',
     });
@@ -206,13 +224,17 @@ export function buildSocialLinks(config: ProfileConfig): Array<{
 
   if (s.discord.trim()) {
     const dc = s.discord.trim();
-    const href = /^https?:\/\//i.test(dc) ? dc : `https://discord.com/users/${encodeURIComponent(dc)}`;
-    items.push({
-      key: 'discord',
-      href,
-      badgeUrl: `https://img.shields.io/badge/discord-${escapeShieldsSegment(dc.replace(/^https?:\/\//i, ''))}-161b22?style=${style}&logo=discord&logoColor=5865F2&labelColor=0d1117`,
-      alt: 'Discord',
-    });
+    const href = /^https?:\/\//i.test(dc)
+      ? normalizeUrl(dc)
+      : `https://discord.com/users/${encodeURIComponent(dc)}`;
+    if (href) {
+      items.push({
+        key: 'discord',
+        href,
+        badgeUrl: `https://img.shields.io/badge/discord-${escapeShieldsSegment(dc.replace(/^https?:\/\//i, ''))}-161b22?style=${style}&logo=discord&logoColor=5865F2&labelColor=0d1117`,
+        alt: 'Discord',
+      });
+    }
   }
 
   const yt = normalizeHandle(s.youtube);
@@ -248,35 +270,35 @@ function renderSection(config: ProfileConfig, sectionId: SectionId): string | nu
       if (mode === 'none') return null;
 
       if (mode === 'hero-card') {
-        const assetPath = getHeroAssetPath(config);
+        const assetPath = escapeHtml(getHeroAssetPath(config));
         const ctaUrl = normalizeUrl(config.heroCard.ctaUrl || config.socials.portfolioUrl);
-        const alt = config.identity.displayName || user;
+        const alt = escapeHtml(config.identity.displayName || user);
         const imgTag = `<img src="${assetPath}" width="100%" alt="${alt}" />`;
         return ctaUrl
-          ? `<!-- HERO PROFILE CARD -->\n<p align="center">\n  <a href="${ctaUrl}">\n    ${imgTag}\n  </a>\n</p>`
+          ? `<!-- HERO PROFILE CARD -->\n<p align="center">\n  <a href="${escapeHtml(ctaUrl)}">\n    ${imgTag}\n  </a>\n</p>`
           : `<!-- HERO PROFILE CARD -->\n<p align="center">\n  ${imgTag}\n</p>`;
       }
 
       if (mode === 'custom-image') {
-        const url = config.identity.customBannerUrl.trim();
+        const url = normalizeUrl(config.identity.customBannerUrl);
         if (!url) return null;
-        const alt = config.identity.customBannerAlt.trim() || config.identity.displayName || user;
+        const alt = escapeHtml(config.identity.displayName || user);
         const link = normalizeUrl(config.identity.customBannerLink);
-        const imgTag = `<img src="${url}" width="100%" alt="${alt}" />`;
+        const imgTag = `<img src="${escapeHtml(url)}" width="100%" alt="${alt}" />`;
         return link
-          ? `<!-- CUSTOM HEADER BANNER -->\n<p align="center">\n  <a href="${link}">\n    ${imgTag}\n  </a>\n</p>`
+          ? `<!-- CUSTOM HEADER BANNER -->\n<p align="center">\n  <a href="${escapeHtml(link)}">\n    ${imgTag}\n  </a>\n</p>`
           : `<!-- CUSTOM HEADER BANNER -->\n<p align="center">\n  ${imgTag}\n</p>`;
       }
 
       if (config.identity.bannerStyle === 'none') return null;
-      return `<!-- HEADER BANNER -->\n<p align="center">\n  <img src="${buildHeaderBannerUrl(config)}" width="100%" alt="${config.identity.displayName || user}" />\n</p>`;
+      return `<!-- HEADER BANNER -->\n<p align="center">\n  <img src="${buildHeaderBannerUrl(config)}" width="100%" alt="${escapeHtml(config.identity.displayName || user)}" />\n</p>`;
     }
 
     case 'typingAndBadges': {
       const parts: string[] = [];
       const typingUrl = buildTypingSvgUrl(config);
-      const linkTarget = normalizeUrl(config.socials.portfolioUrl) || `https://github.com/${user}`;
-      parts.push(`  <a href="${linkTarget}">\n    <img src="${typingUrl}" alt="Typing SVG" />\n  </a>`);
+      const linkTarget = normalizeUrl(config.socials.portfolioUrl) || `https://github.com/${encodeURIComponent(user)}`;
+      parts.push(`  <a href="${escapeHtml(linkTarget)}">\n    <img src="${typingUrl}" alt="Typing SVG" />\n  </a>`);
 
       const badges: string[] = [];
       if (config.identity.showViewsBadge) {
@@ -345,7 +367,7 @@ function renderSection(config: ProfileConfig, sectionId: SectionId): string | nu
           .filter((c) => c.icons.length > 0)
           .map(
             (c) =>
-              `**${c.title.trim() || 'Stack'}**\n<p>\n  <img src="https://skillicons.dev/icons?i=${c.icons.join(',')}" alt="${c.title}" />\n</p>`
+              `**${c.title.trim() || 'Stack'}**\n<p>\n  <img src="https://skillicons.dev/icons?i=${c.icons.join(',')}" alt="${escapeHtml(c.title.trim() || 'Stack')}" />\n</p>`
           );
         return `<div align="${align}">\n\n### ${heading}\n\n${catBlocks.join('\n\n')}\n\n</div>`;
       }
@@ -373,18 +395,18 @@ function renderSection(config: ProfileConfig, sectionId: SectionId): string | nu
         const pinLines = validItems
           .filter((p) => p.repo.trim())
           .map((p) => {
-            const href = normalizeUrl(p.url) || `https://github.com/${user}/${p.repo.trim()}`;
-            return `  <a href="${href}">\n    <img src="${buildRepoPinUrl(config, p.repo, 'dark')}" alt="${p.title || p.repo}" />\n  </a>`;
+            const href = normalizeUrl(p.url) || `https://github.com/${encodeURIComponent(user)}/${encodeURIComponent(p.repo.trim())}`;
+            return `  <a href="${escapeHtml(href)}">\n    <img src="${buildRepoPinUrl(config, p.repo, 'dark')}" alt="${escapeHtml(p.title || p.repo)}" />\n  </a>`;
           });
         if (pinLines.length === 0) return null;
         return `<div align="${align}">\n\n### ${heading}\n\n<p>\n${pinLines.join('\n')}\n</p>\n\n</div>`;
       }
 
       const rows = validItems.map((p) => {
-        const name = p.title.trim() || p.repo.trim();
-        const href = normalizeUrl(p.url) || (p.repo.trim() ? `https://github.com/${user}/${p.repo.trim()}` : '');
+        const name = escapeMdCell(p.title || p.repo);
+        const href = normalizeUrl(p.url) || (p.repo.trim() ? `https://github.com/${encodeURIComponent(user)}/${encodeURIComponent(p.repo.trim())}` : '');
         const linked = href ? `[**${name}**](${href})` : `**${name}**`;
-        return `| ${linked} | ${p.description.trim()} | \`${p.tech.trim() || '-'}\` |`;
+        return `| ${linked} | ${escapeMdCell(p.description)} | \`${escapeMdCell(p.tech) || '-'}\` |`;
       });
 
       return `### ${heading}\n\n| Project | Description | Tech |\n| :--- | :--- | :--- |\n${rows.join('\n')}`;
@@ -394,10 +416,10 @@ function renderSection(config: ProfileConfig, sectionId: SectionId): string | nu
       const cols = config.focusTable.columns.filter((c) => c.title.trim() || c.items.some((i) => i.trim()));
       if (cols.length === 0) return null;
       const heading = config.focusTable.heading.trim() || 'What I Focus On';
-      const headers = cols.map((c) => `    <th align="center" width="160">${c.title.trim()}</th>`).join('\n');
+      const headers = cols.map((c) => `    <th align="center" width="160">${escapeHtml(c.title.trim())}</th>`).join('\n');
       const cells = cols
         .map((c) => {
-          const lines = c.items.map((i) => i.trim()).filter(Boolean).join('<br/>\n      ');
+          const lines = c.items.map((i) => escapeHtml(i.trim())).filter(Boolean).join('<br/>\n      ');
           return `    <td align="center" valign="top">\n      ${lines}\n    </td>`;
         })
         .join('\n');
@@ -413,7 +435,7 @@ function renderSection(config: ProfileConfig, sectionId: SectionId): string | nu
 
       const topRow: string[] = [];
       if (showStatsCard) {
-        topRow.push(`  <img height="${cardHeight}" src="${buildStatsCardUrl(config, 'dark')}" alt="${user} GitHub Stats" />`);
+        topRow.push(`  <img height="${cardHeight}" src="${buildStatsCardUrl(config, 'dark')}" alt="${escapeHtml(user)} GitHub Stats" />`);
       }
       if (showTopLangs) {
         topRow.push(`  <img height="${cardHeight}" src="${buildTopLangsUrl(config, 'dark')}" alt="Most Used Languages" />`);
@@ -444,7 +466,7 @@ function renderSection(config: ProfileConfig, sectionId: SectionId): string | nu
       if (links.length === 0) return null;
       const heading = config.socials.heading.trim() || 'Reach Me';
       const anchorLines = links
-        .map((l) => `  <a href="${l.href}">\n    <img src="${l.badgeUrl}" alt="${l.alt}" />\n  </a>`)
+        .map((l) => `  <a href="${escapeHtml(l.href)}">\n    <img src="${l.badgeUrl}" alt="${escapeHtml(l.alt)}" />\n  </a>`)
         .join('\n');
 
       return `<div align="${align}">\n\n### ${heading}\n\n<p>\n${anchorLines}\n</p>\n\n</div>`;
@@ -459,7 +481,7 @@ function renderSection(config: ProfileConfig, sectionId: SectionId): string | nu
       const text = config.quote.text.trim();
       if (!text) return null;
       if (config.quote.style === 'italic') {
-        return `<div align="${align}">\n  <sub><em>"${text}"</em></sub>\n</div>`;
+        return `<div align="${align}">\n  <sub><em>"${escapeHtml(text)}"</em></sub>\n</div>`;
       }
       return `\`\`\`text\n${text}\n\`\`\``;
     }
@@ -504,7 +526,7 @@ export function generateReadmeMarkdown(config: ProfileConfig): string {
 }
 
 export function generateSnakeWorkflow(branch = 'main'): string {
-  const safeBranch = branch.trim() || 'main';
+  const safeBranch = branch.replace(/[\r\n]+/g, ' ').trim() || 'main';
   return `name: Generate Snake Animation
 
 on:
@@ -513,7 +535,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - ${safeBranch}
+      - ${JSON.stringify(safeBranch)}
 
 jobs:
   generate:

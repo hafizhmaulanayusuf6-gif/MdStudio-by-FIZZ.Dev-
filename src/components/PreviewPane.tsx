@@ -122,7 +122,14 @@ export function PreviewPane({
   const heroCardDataUrl = useMemo(() => {
     if (config.identity.headerMode !== 'hero-card') return '';
     return svgToDataUrl(generateHeroCardSvg(config));
-  }, [config]);
+  }, [
+    config.identity.headerMode,
+    config.identity.displayName,
+    config.identity.githubUsername,
+    config.heroCard,
+    config.theme,
+    config.techStack.categories,
+  ]);
 
   const activeSections = config.sectionOrder.filter((id) => config.enabledSections[id]);
   const alignCls = config.theme.alignment === 'center' ? 'text-center items-center' : 'text-left items-start';
@@ -170,18 +177,19 @@ export function PreviewPane({
         }
 
         if (mode === 'custom-image') {
-          if (!config.identity.customBannerUrl.trim()) {
+          const safeUrl = normalizeUrl(config.identity.customBannerUrl);
+          if (!safeUrl) {
             return (
               <div className="rounded-lg border border-dashed border-current/25 p-8 text-center text-xs font-mono opacity-75">
-                Custom Banner URL is empty. Paste an image or GIF URL in the Header tab.
+                Custom Banner URL is empty or invalid. Paste an https:// image or GIF URL in the Header tab.
               </div>
             );
           }
           return (
             <div className="w-full overflow-hidden rounded-md">
               <SmartImage
-                src={config.identity.customBannerUrl}
-                alt={config.identity.customBannerAlt || 'Custom Banner'}
+                src={safeUrl}
+                alt={config.identity.displayName || user}
                 className="w-full h-auto block"
                 fallbackTitle="Custom Banner Image"
                 fallbackNote="Could not load image URL. Check that it is publicly accessible."
@@ -384,26 +392,29 @@ export function PreviewPane({
                   </tr>
                 </thead>
                 <tbody>
-                  {valid.map((p) => (
-                    <tr key={p.id}>
-                      <td className="px-3 py-2 font-semibold whitespace-nowrap">
-                        {p.url.trim() ? (
-                          <a
-                            href={normalizeUrl(p.url)}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="underline"
-                          >
-                            {p.title || p.repo}
-                          </a>
-                        ) : (
-                          p.title || p.repo
-                        )}
-                      </td>
-                      <td className="px-3 py-2">{p.description}</td>
-                      <td className="px-3 py-2 font-mono whitespace-nowrap">{p.tech || '-'}</td>
-                    </tr>
-                  ))}
+                  {valid.map((p) => {
+                    const safeUrl = normalizeUrl(p.url);
+                    return (
+                      <tr key={p.id}>
+                        <td className="px-3 py-2 font-semibold whitespace-nowrap">
+                          {safeUrl ? (
+                            <a
+                              href={safeUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="underline"
+                            >
+                              {p.title || p.repo}
+                            </a>
+                          ) : (
+                            p.title || p.repo
+                          )}
+                        </td>
+                        <td className="px-3 py-2">{p.description}</td>
+                        <td className="px-3 py-2 font-mono whitespace-nowrap">{p.tech || '-'}</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

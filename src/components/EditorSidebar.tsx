@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { Dispatch, ReactNode, SetStateAction } from 'react';
 import { getCopy } from '../i18n/translations.ts';
 import type { Lang, ProfileConfig } from '../types/profile.ts';
 import {
@@ -32,7 +32,7 @@ interface EditorSidebarProps {
   onSelectTab: (tab: EditorTab) => void;
   config: ProfileConfig;
   lang: Lang;
-  onChange: (next: ProfileConfig) => void;
+  onChange: Dispatch<SetStateAction<ProfileConfig>>;
   onNotify: (msg: string) => void;
   onOpenGuide: (tab: 'hero' | 'stats' | 'snake') => void;
   onCopySnake: () => void;

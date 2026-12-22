@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { getCopy } from '../../i18n/translations.ts';
 import type {
   BannerAnimation,
@@ -9,14 +9,14 @@ import type {
   Lang,
   ProfileConfig,
 } from '../../types/profile.ts';
-import { fetchGitHubProfile } from '../../utils/githubApi.ts';
+import { fetchGitHubAvatarUrl, fetchGitHubProfile } from '../../utils/githubApi.ts';
 import { compressUploadedImage, fetchImageAsDataUrl } from '../../utils/heroCardSvg.ts';
 import { IconBook, IconDownload, IconPlus, IconTrash, IconUpload } from '../Icons.tsx';
 
 interface HeaderBannerPanelProps {
   config: ProfileConfig;
   lang: Lang;
-  onChange: (next: ProfileConfig) => void;
+  onChange: Dispatch<SetStateAction<ProfileConfig>>;
   onNotify: (msg: string) => void;
   onDownloadHeroPng: () => void;
   onDownloadHeroSvg: () => void;
@@ -62,67 +62,70 @@ export function HeaderBannerPanel({
   const avatarFileRef = useRef<HTMLInputElement>(null);
   const coverFileRef = useRef<HTMLInputElement>(null);
 
+  const mapGhError = (err: unknown) => {
+    const code = err instanceof Error ? err.message : 'NETWORK_ERROR';
+    if (code === 'EMPTY_USERNAME') return t.messages.errEmptyUser;
+    if (code === 'USER_NOT_FOUND') return t.messages.errNotFound;
+    if (code === 'RATE_LIMITED') return t.messages.errRateLimit;
+    return t.messages.errNetwork;
+  };
+
   const handleAutoFill = async () => {
     setFetchError(null);
     setLoadingGh(true);
     try {
       const data = await fetchGitHubProfile(config.identity.githubUsername);
-      const nextParagraphs = data.bio
-        ? [data.bio, ...config.about.paragraphs.slice(1)]
-        : config.about.paragraphs;
+      const fetchedAvatar = data.avatarUrl ? await fetchImageAsDataUrl(data.avatarUrl, 240) : null;
 
-      const updatedCategories =
-        data.detectedIcons.length > 0
-          ? [
-              { id: 'detected', title: 'Detected from GitHub', icons: data.detectedIcons },
-              ...config.techStack.categories.filter((c) => c.id !== 'detected'),
-            ]
-          : config.techStack.categories;
+      onChange((prev) => {
+        const nextParagraphs = data.bio
+          ? [data.bio, ...prev.about.paragraphs.slice(1)]
+          : prev.about.paragraphs;
+        const updatedCategories =
+          data.detectedIcons.length > 0
+            ? [
+                { id: 'detected', title: 'Detected from GitHub', icons: data.detectedIcons },
+                ...prev.techStack.categories.filter((c) => c.id !== 'detected'),
+              ]
+            : prev.techStack.categories;
 
-      const avatarDataUrl = data.avatarUrl
-        ? (await fetchImageAsDataUrl(data.avatarUrl, 240)) || config.heroCard.avatarDataUrl
-        : config.heroCard.avatarDataUrl;
-
-      onChange({
-        ...config,
-        identity: {
-          ...config.identity,
-          githubUsername: data.username,
-          displayName: data.displayName,
-          subtitle: data.location ? `Developer • ${data.location}` : config.identity.subtitle,
-        },
-        heroCard: {
-          ...config.heroCard,
-          avatarDataUrl,
-          tagline: data.bio || config.heroCard.tagline,
-          location: data.location || config.heroCard.location,
-          ctaUrl: data.portfolioUrl || config.heroCard.ctaUrl,
-          metrics: [
-            { value: `${data.publicRepos}`, label: 'repositories' },
-            { value: `${data.followers}`, label: 'followers' },
-            config.heroCard.metrics[2] ?? { value: 'Open', label: 'collaboration' },
-          ],
-        },
-        about: { ...config.about, paragraphs: nextParagraphs },
-        techStack: { ...config.techStack, categories: updatedCategories },
-        featuredProjects:
-          data.topProjects.length > 0
-            ? { ...config.featuredProjects, items: data.topProjects }
-            : config.featuredProjects,
-        socials: {
-          ...config.socials,
-          portfolioUrl: data.portfolioUrl || config.socials.portfolioUrl,
-          email: data.email || config.socials.email,
-          xTwitter: data.twitter || config.socials.xTwitter,
-        },
+        return {
+          ...prev,
+          identity: {
+            ...prev.identity,
+            githubUsername: data.username,
+            displayName: data.displayName,
+            subtitle: data.location ? `Developer • ${data.location}` : prev.identity.subtitle,
+          },
+          heroCard: {
+            ...prev.heroCard,
+            avatarDataUrl: fetchedAvatar || prev.heroCard.avatarDataUrl,
+            tagline: data.bio || prev.heroCard.tagline,
+            location: data.location || prev.heroCard.location,
+            ctaUrl: data.portfolioUrl || prev.heroCard.ctaUrl,
+            metrics: [
+              { value: `${data.publicRepos}`, label: 'repositories' },
+              { value: `${data.followers}`, label: 'followers' },
+              prev.heroCard.metrics[2] ?? { value: 'Open', label: 'collaboration' },
+            ],
+          },
+          about: { ...prev.about, paragraphs: nextParagraphs },
+          techStack: { ...prev.techStack, categories: updatedCategories },
+          featuredProjects:
+            data.topProjects.length > 0
+              ? { ...prev.featuredProjects, items: data.topProjects }
+              : prev.featuredProjects,
+          socials: {
+            ...prev.socials,
+            portfolioUrl: data.portfolioUrl || prev.socials.portfolioUrl,
+            email: data.email || prev.socials.email,
+            xTwitter: data.twitter || prev.socials.xTwitter,
+          },
+        };
       });
       onNotify(`${t.messages.autoFillSuccess}: @${data.username}`);
     } catch (err) {
-      const code = err instanceof Error ? err.message : 'NETWORK_ERROR';
-      if (code === 'EMPTY_USERNAME') setFetchError(t.messages.errEmptyUser);
-      else if (code === 'USER_NOT_FOUND') setFetchError(t.messages.errNotFound);
-      else if (code === 'RATE_LIMITED') setFetchError(t.messages.errRateLimit);
-      else setFetchError(t.messages.errNetwork);
+      setFetchError(mapGhError(err));
     } finally {
       setLoadingGh(false);
     }
@@ -132,10 +135,10 @@ export function HeaderBannerPanel({
     setPhotoError(null);
     try {
       const dataUrl = await compressUploadedImage(file, 240, 240, 0.86);
-      onChange({
-        ...config,
-        heroCard: { ...config.heroCard, avatarDataUrl: dataUrl },
-      });
+      onChange((prev) => ({
+        ...prev,
+        heroCard: { ...prev.heroCard, avatarDataUrl: dataUrl },
+      }));
       onNotify(t.messages.photoUploaded);
     } catch {
       setPhotoError(t.messages.photoInvalid);
@@ -146,10 +149,10 @@ export function HeaderBannerPanel({
     setPhotoError(null);
     try {
       const dataUrl = await compressUploadedImage(file, 1200, 600, 0.85);
-      onChange({
-        ...config,
-        heroCard: { ...config.heroCard, coverDataUrl: dataUrl },
-      });
+      onChange((prev) => ({
+        ...prev,
+        heroCard: { ...prev.heroCard, coverDataUrl: dataUrl },
+      }));
       onNotify(t.messages.photoUploaded);
     } catch {
       setPhotoError(t.messages.photoInvalid);
@@ -157,24 +160,22 @@ export function HeaderBannerPanel({
   };
 
   const handleUseGitHubAvatar = async () => {
-    const user = config.identity.githubUsername.trim();
-    if (!user) {
-      setPhotoError(t.messages.errEmptyUser);
-      return;
-    }
     setPhotoError(null);
     setLoadingAvatar(true);
     try {
-      const dataUrl = await fetchImageAsDataUrl(`https://github.com/${encodeURIComponent(user)}.png?size=240`, 240);
+      const avatarUrl = await fetchGitHubAvatarUrl(config.identity.githubUsername);
+      const dataUrl = avatarUrl ? await fetchImageAsDataUrl(avatarUrl, 240) : null;
       if (!dataUrl) {
         setPhotoError(t.messages.errNetwork);
       } else {
-        onChange({
-          ...config,
-          heroCard: { ...config.heroCard, avatarDataUrl: dataUrl },
-        });
+        onChange((prev) => ({
+          ...prev,
+          heroCard: { ...prev.heroCard, avatarDataUrl: dataUrl },
+        }));
         onNotify(t.messages.photoUploaded);
       }
+    } catch (err) {
+      setPhotoError(mapGhError(err));
     } finally {
       setLoadingAvatar(false);
     }

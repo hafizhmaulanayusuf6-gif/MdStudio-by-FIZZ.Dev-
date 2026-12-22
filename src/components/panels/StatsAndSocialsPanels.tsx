@@ -72,7 +72,7 @@ export function StatsPanel({
           id="custom-stats-url"
           type="url"
           value={config.stats.customStatsBaseUrl}
-          placeholder="https://github-readme-stats-ten-gamma-49.vercel.app"
+          placeholder="https://your-stats.vercel.app"
           onChange={(e) =>
             onChange({
               ...config,
