@@ -226,3 +226,45 @@ export function IconTerminal({ size = 17, ...props }: IconProps) {
     </svg>
   );
 }
+
+export function IconUndo({ size = 15, ...props }: IconProps) {
+  return (
+    <svg {...base(size)} {...props}>
+      <path d="M7.5 4.5L3.5 8.5l4 4" />
+      <path d="M4 8.5h7a4.5 4.5 0 0 1 0 9H9" />
+    </svg>
+  );
+}
+
+export function IconRedo({ size = 15, ...props }: IconProps) {
+  return (
+    <svg {...base(size)} {...props}>
+      <path d="M12.5 4.5l4 4-4 4" />
+      <path d="M16 8.5H9a4.5 4.5 0 0 0 0 9h2" />
+    </svg>
+  );
+}
+
+export function IconGrip({ size = 14, ...props }: IconProps) {
+  return (
+    <svg {...base(size)} {...props}>
+      <circle cx="7" cy="5.5" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="13" cy="5.5" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="7" cy="10" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="13" cy="10" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="7" cy="14.5" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="13" cy="14.5" r="0.9" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+export function IconLayoutGrid({ size = 15, ...props }: IconProps) {
+  return (
+    <svg {...base(size)} {...props}>
+      <rect x="2.5" y="3" width="6.5" height="6" rx="1.2" />
+      <rect x="11" y="3" width="6.5" height="9" rx="1.2" />
+      <rect x="2.5" y="11" width="6.5" height="6" rx="1.2" />
+      <rect x="11" y="14" width="6.5" height="3" rx="1" />
+    </svg>
+  );
+}

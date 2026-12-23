@@ -2,10 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { EditorSidebar, type EditorTab } from './components/EditorSidebar.tsx';
 import { PreviewPane } from './components/PreviewPane.tsx';
 import { SetupGuideModal, type GuideTab } from './components/SetupGuideModal.tsx';
+import { TemplateGalleryModal } from './components/TemplateGalleryModal.tsx';
 import { TopBar } from './components/TopBar.tsx';
-import { createDefaultConfig } from './data/presets.ts';
+import { applyTemplatePreset, createDefaultConfig } from './data/presets.ts';
 import { getCopy } from './i18n/translations.ts';
-import type { Lang, ProfileConfig, StudioTheme } from './types/profile.ts';
+import type { Lang, SectionId, StudioTheme, TemplateId } from './types/profile.ts';
+import { useConfigHistory } from './utils/useConfigHistory.ts';
 import { generateHeroCardSvg, renderHeroCardPngBlob } from './utils/heroCardSvg.ts';
 import {
   generateReadmeMarkdown,
@@ -22,9 +24,40 @@ import {
   triggerTextDownload,
 } from './utils/persistence.ts';
 
+const SECTION_TO_TAB: Record<SectionId, EditorTab> = {
+  header: 'header',
+  typingAndBadges: 'header',
+  about: 'about',
+  calloutAlert: 'about',
+  currentlyWorking: 'about',
+  techStack: 'stack',
+  featuredProjects: 'projects',
+  experienceTimeline: 'projects',
+  focusTable: 'projects',
+  githubStats: 'stats',
+  activityGraph: 'stats',
+  snake: 'stats',
+  socials: 'socials',
+  customBadges: 'socials',
+  supportLinks: 'socials',
+  accordion: 'custom',
+  customMarkdown: 'custom',
+  quote: 'socials',
+  footer: 'header',
+};
+
 export function App() {
   const [initial] = useState(() => loadInitialConfig());
-  const [config, setConfig] = useState<ProfileConfig>(initial.config);
+  const {
+    config,
+    setConfig,
+    commitDiscrete,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
+    resetHistory,
+  } = useConfigHistory(initial.config);
   const [studioTheme, setStudioTheme] = useState<StudioTheme>(() => loadStudioTheme());
   const [lang, setLang] = useState<Lang>('id');
   const [activeTab, setActiveTab] = useState<EditorTab>('templates');
@@ -33,6 +66,7 @@ export function App() {
   const [copiedLink, setCopiedLink] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [guideTab, setGuideTab] = useState<GuideTab>('hero');
+  const [galleryOpen, setGalleryOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(
     initial.fromShareLink ? getCopy('id').messages.loadedFromLink : null
   );
@@ -69,7 +103,47 @@ export function App() {
     return () => window.clearTimeout(id);
   }, [toast]);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      const key = e.key.toLowerCase();
+      if (key === 'z' && !e.shiftKey) {
+        if (!canUndo) return;
+        e.preventDefault();
+        undo();
+      } else if ((key === 'z' && e.shiftKey) || key === 'y') {
+        if (!canRedo) return;
+        e.preventDefault();
+        redo();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [canUndo, canRedo, undo, redo]);
+
   const notify = (msg: string) => setToast(msg);
+
+  const handleSelectTemplate = (templateId: TemplateId) => {
+    commitDiscrete((prev) => applyTemplatePreset(prev, templateId));
+    notify(`${t.messages.templateApplied}: ${t.templates[templateId].name}`);
+  };
+
+  const handleFocusSection = (sectionId: SectionId) => {
+    setActiveTab(SECTION_TO_TAB[sectionId]);
+    if (window.innerWidth < 1024) {
+      setMobileView('editor');
+    }
+  };
 
   const handleCopyMd = async () => {
     try {
@@ -148,7 +222,7 @@ export function App() {
       const text = await file.text();
       const res = parseImportedJson(text);
       if (res.ok) {
-        setConfig(res.config);
+        commitDiscrete(res.config);
         notify(t.messages.importSuccess);
       } else {
         notify(t.messages.importInvalid);
@@ -160,7 +234,7 @@ export function App() {
 
   const handleReset = () => {
     if (!window.confirm(t.messages.resetConfirm)) return;
-    setConfig(createDefaultConfig());
+    resetHistory(createDefaultConfig());
     if (window.location.hash.startsWith('#cfg=')) {
       window.history.replaceState(null, '', window.location.pathname);
     }
@@ -182,6 +256,10 @@ export function App() {
         onChangeMobileView={setMobileView}
         copiedMd={copiedMd}
         copiedLink={copiedLink}
+        canUndo={canUndo}
+        canRedo={canRedo}
+        onUndo={undo}
+        onRedo={redo}
         onCopyMd={handleCopyMd}
         onDownloadMd={handleDownloadMd}
         onShareLink={handleShareLink}
@@ -206,6 +284,8 @@ export function App() {
             config={config}
             lang={lang}
             onChange={setConfig}
+            onDiscreteChange={commitDiscrete}
+            onOpenGallery={() => setGalleryOpen(true)}
             onNotify={notify}
             onOpenGuide={openGuide}
             onCopySnake={handleCopySnake}
@@ -232,9 +312,19 @@ export function App() {
             onDownloadHeroPng={handleDownloadHeroPng}
             onDownloadHeroSvg={handleDownloadHeroSvg}
             onOpenGuide={openGuide}
+            onFocusSection={handleFocusSection}
           />
         </div>
       </div>
+
+      <TemplateGalleryModal
+        open={galleryOpen}
+        currentTemplateId={config.templateId}
+        accentHex={config.theme.gradEnd}
+        lang={lang}
+        onSelect={handleSelectTemplate}
+        onClose={() => setGalleryOpen(false)}
+      />
 
       <SetupGuideModal
         open={guideOpen}

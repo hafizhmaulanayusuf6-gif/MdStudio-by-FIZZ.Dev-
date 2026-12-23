@@ -1,6 +1,7 @@
 import { getCopy } from '../../i18n/translations.ts';
 import type { Lang, ProfileConfig } from '../../types/profile.ts';
 import { IconPlus, IconTrash } from '../Icons.tsx';
+import { AccordionEditor, ExperienceTimelineEditor } from './InteractiveBlocksPanels.tsx';
 
 interface PanelProps {
   config: ProfileConfig;
@@ -302,6 +303,9 @@ export function ProjectsAndFocusPanel({ config, lang, onChange }: PanelProps) {
           ))}
         </div>
       </section>
+
+      {/* EXPERIENCE TIMELINE */}
+      <ExperienceTimelineEditor config={config} lang={lang} onChange={onChange} />
     </div>
   );
 }
@@ -321,7 +325,11 @@ export function CustomMarkdownPanel({ config, lang, onChange }: PanelProps) {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
+      {/* COLLAPSIBLE ACCORDION (<details>) */}
+      <AccordionEditor config={config} lang={lang} onChange={onChange} />
+
+      <div className="space-y-4">
       <label className="flex items-center justify-between p-3 rounded-lg bg-[var(--s-surface)] border border-[var(--s-border)]">
         <span className="text-xs font-semibold text-[var(--s-ink)]">
           {t.sectionNames.customMarkdown}
@@ -387,6 +395,7 @@ export function CustomMarkdownPanel({ config, lang, onChange }: PanelProps) {
             + Status Badge
           </button>
         </div>
+      </div>
       </div>
     </div>
   );

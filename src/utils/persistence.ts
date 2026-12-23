@@ -1,5 +1,8 @@
 import { createDefaultConfig, DEFAULT_SECTION_ORDER } from '../data/presets.ts';
 import type {
+  AccordionItem,
+  CustomBadgeItem,
+  ExperienceItem,
   FocusColumn,
   HeroMetric,
   ProfileConfig,
@@ -24,11 +27,35 @@ const asStrArr = (v: unknown, fallback: string[]) =>
 const asOneOf = <T extends string>(v: unknown, allowed: readonly T[], fallback: T): T =>
   typeof v === 'string' && (allowed as readonly string[]).includes(v) ? (v as T) : fallback;
 
-const TEMPLATES = ['modern-hybrid', 'editorial-hero', 'clean-minimal', 'structured-detailed', 'showcase-builder'] as const;
+const TEMPLATES = [
+  'modern-hybrid',
+  'editorial-hero',
+  'clean-minimal',
+  'structured-detailed',
+  'showcase-builder',
+  'bento-creator',
+  'terminal-hacker',
+  'job-seeker-cv',
+  'aesthetic-visual',
+  'oss-maintainer',
+] as const;
 const HEADER_MODES = ['capsule', 'hero-card', 'custom-image', 'none'] as const;
 const BANNER_STYLES = ['waving', 'soft', 'rect', 'rounded', 'slice', 'shark', 'cylinder', 'egg', 'transparent', 'blur', 'none'] as const;
 const BANNER_ANIMS = ['none', 'fadeIn', 'scaleIn', 'blink', 'twinkling'] as const;
-const HERO_BACKDROPS = ['misty-mountain', 'coastal-dusk', 'ember-horizon', 'studio-mesh'] as const;
+const HERO_LAYOUTS = ['top', 'split', 'bento', 'terminal', 'glass'] as const;
+const HERO_BACKDROPS = [
+  'misty-mountain',
+  'coastal-dusk',
+  'ember-horizon',
+  'studio-mesh',
+  'midnight-aurora',
+  'cyber-grid',
+  'sakura-mist',
+  'obsidian-waves',
+] as const;
+const AVATAR_SHAPES = ['circle', 'squircle'] as const;
+const COVER_FADES = ['soft', 'medium', 'strong'] as const;
+const ALERT_KINDS = ['NOTE', 'TIP', 'IMPORTANT', 'WARNING', 'CAUTION'] as const;
 const STACK_LAYOUTS = ['skillicons-categorized', 'skillicons-grid', 'shields-flat', 'shields-badge'] as const;
 const STATS_THEMES = ['custom', 'tokyonight', 'radical', 'dracula', 'gruvbox', 'transparent'] as const;
 const BADGE_STYLES = ['flat-square', 'for-the-badge', 'plastic'] as const;
@@ -55,13 +82,18 @@ export function mergeWithDefaults(partial: unknown): ProfileConfig {
   const id = isRecord(partial.identity) ? partial.identity : {};
   const hc = isRecord(partial.heroCard) ? partial.heroCard : {};
   const ab = isRecord(partial.about) ? partial.about : {};
+  const ca = isRecord(partial.calloutAlert) ? partial.calloutAlert : {};
   const cw = isRecord(partial.currentlyWorking) ? partial.currentlyWorking : {};
   const ts = isRecord(partial.techStack) ? partial.techStack : {};
   const fp = isRecord(partial.featuredProjects) ? partial.featuredProjects : {};
+  const et = isRecord(partial.experienceTimeline) ? partial.experienceTimeline : {};
   const ft = isRecord(partial.focusTable) ? partial.focusTable : {};
   const st = isRecord(partial.stats) ? partial.stats : {};
   const ag = isRecord(partial.activityGraph) ? partial.activityGraph : {};
   const so = isRecord(partial.socials) ? partial.socials : {};
+  const sl = isRecord(partial.supportLinks) ? partial.supportLinks : {};
+  const cb = isRecord(partial.customBadges) ? partial.customBadges : {};
+  const ac = isRecord(partial.accordion) ? partial.accordion : {};
   const cm = isRecord(partial.customMarkdown) ? partial.customMarkdown : {};
   const qt = isRecord(partial.quote) ? partial.quote : {};
 
@@ -102,8 +134,39 @@ export function mergeWithDefaults(partial: unknown): ProfileConfig {
       }))
     : null;
 
+  const experiences: ExperienceItem[] | null = Array.isArray(et.items)
+    ? et.items.filter(isRecord).map((item, idx) => ({
+        id: asStr(item.id, `exp-${idx}`),
+        period: asStr(item.period, ''),
+        role: asStr(item.role, ''),
+        org: asStr(item.org, ''),
+        summary: asStr(item.summary, ''),
+      }))
+    : null;
+
+  const customBadges: CustomBadgeItem[] | null = Array.isArray(cb.items)
+    ? cb.items.filter(isRecord).map((item, idx) => ({
+        id: asStr(item.id, `badge-${idx}`),
+        label: asStr(item.label, ''),
+        message: asStr(item.message, ''),
+        color: sanitizeHex(item.color, base.theme.primary),
+        logo: asStr(item.logo, ''),
+        url: asStr(item.url, ''),
+        style: asOneOf(item.style, BADGE_STYLES, 'flat-square'),
+      }))
+    : null;
+
+  const accordionItems: AccordionItem[] | null = Array.isArray(ac.items)
+    ? ac.items.filter(isRecord).map((item, idx) => ({
+        id: asStr(item.id, `acc-${idx}`),
+        title: asStr(item.title, ''),
+        body: asStr(item.body, ''),
+        defaultOpen: asBool(item.defaultOpen, false),
+      }))
+    : null;
+
   return {
-    version: 2,
+    version: 3,
     templateId: asOneOf(partial.templateId, TEMPLATES, base.templateId),
     sectionOrder: [...validOrder, ...missing],
     enabledSections,
@@ -134,9 +197,11 @@ export function mergeWithDefaults(partial: unknown): ProfileConfig {
       showFollowersBadge: asBool(id.showFollowersBadge, base.identity.showFollowersBadge),
     },
     heroCard: {
-      layout: asOneOf(hc.layout, ['top', 'split'] as const, base.heroCard.layout),
+      layout: asOneOf(hc.layout, HERO_LAYOUTS, base.heroCard.layout),
       cardTheme: asOneOf(hc.cardTheme, ['light', 'dark'] as const, base.heroCard.cardTheme),
       backdrop: asOneOf(hc.backdrop, HERO_BACKDROPS, base.heroCard.backdrop),
+      avatarShape: asOneOf(hc.avatarShape, AVATAR_SHAPES, base.heroCard.avatarShape),
+      coverFade: asOneOf(hc.coverFade, COVER_FADES, base.heroCard.coverFade),
       avatarDataUrl: isSafeImageDataUrl(hc.avatarDataUrl) ? hc.avatarDataUrl : '',
       coverDataUrl: isSafeImageDataUrl(hc.coverDataUrl) ? hc.coverDataUrl : '',
       coverPosition: asOneOf(hc.coverPosition, ['top', 'center', 'bottom'] as const, base.heroCard.coverPosition),
@@ -155,6 +220,11 @@ export function mergeWithDefaults(partial: unknown): ProfileConfig {
       paragraphs: asStrArr(ab.paragraphs, base.about.paragraphs),
       bullets: asStrArr(ab.bullets, base.about.bullets),
     },
+    calloutAlert: {
+      kind: asOneOf(ca.kind, ALERT_KINDS, base.calloutAlert.kind),
+      title: asStr(ca.title, base.calloutAlert.title),
+      message: asStr(ca.message, base.calloutAlert.message),
+    },
     currentlyWorking: {
       heading: asStr(cw.heading, base.currentlyWorking.heading),
       workingOn: asStr(cw.workingOn, base.currentlyWorking.workingOn),
@@ -172,6 +242,10 @@ export function mergeWithDefaults(partial: unknown): ProfileConfig {
       heading: asStr(fp.heading, base.featuredProjects.heading),
       mode: asOneOf(fp.mode, ['repo-pins', 'table'] as const, base.featuredProjects.mode),
       items: projects ?? base.featuredProjects.items,
+    },
+    experienceTimeline: {
+      heading: asStr(et.heading, base.experienceTimeline.heading),
+      items: experiences ?? base.experienceTimeline.items,
     },
     focusTable: {
       heading: asStr(ft.heading, base.focusTable.heading),
@@ -204,6 +278,22 @@ export function mergeWithDefaults(partial: unknown): ProfileConfig {
       discord: asStr(so.discord, base.socials.discord),
       youtube: asStr(so.youtube, base.socials.youtube),
       xTwitter: asStr(so.xTwitter, base.socials.xTwitter),
+    },
+    supportLinks: {
+      heading: asStr(sl.heading, base.supportLinks.heading),
+      saweria: asStr(sl.saweria, base.supportLinks.saweria),
+      trakteer: asStr(sl.trakteer, base.supportLinks.trakteer),
+      kofi: asStr(sl.kofi, base.supportLinks.kofi),
+      buyMeACoffee: asStr(sl.buyMeACoffee, base.supportLinks.buyMeACoffee),
+      githubSponsors: asStr(sl.githubSponsors, base.supportLinks.githubSponsors),
+    },
+    customBadges: {
+      heading: asStr(cb.heading, base.customBadges.heading),
+      items: customBadges ?? base.customBadges.items,
+    },
+    accordion: {
+      heading: asStr(ac.heading, base.accordion.heading),
+      items: accordionItems ?? base.accordion.items,
     },
     customMarkdown: {
       content: asStr(cm.content, base.customMarkdown.content),

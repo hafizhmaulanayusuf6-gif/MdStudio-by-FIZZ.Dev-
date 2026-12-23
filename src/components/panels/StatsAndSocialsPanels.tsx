@@ -6,6 +6,7 @@ import type {
   StatsThemeId,
 } from '../../types/profile.ts';
 import { IconBook, IconCopy, IconDownload } from '../Icons.tsx';
+import { CustomBadgesEditor, SupportLinksEditor } from './InteractiveBlocksPanels.tsx';
 
 interface StatsPanelProps {
   config: ProfileConfig;
@@ -423,6 +424,12 @@ export function SocialsPanel({ config, lang, onChange }: SocialsPanelProps) {
           </div>
         ))}
       </div>
+
+      {/* Support & Sponsor Links */}
+      <SupportLinksEditor config={config} lang={lang} onChange={onChange} />
+
+      {/* Custom Shields Badges */}
+      <CustomBadgesEditor config={config} lang={lang} onChange={onChange} />
 
       {/* Closing Quote */}
       <div className="space-y-3 pt-4 border-t border-[var(--s-border)]">

@@ -7,20 +7,32 @@ export type TemplateId =
   | 'editorial-hero'
   | 'clean-minimal'
   | 'structured-detailed'
-  | 'showcase-builder';
+  | 'showcase-builder'
+  | 'bento-creator'
+  | 'terminal-hacker'
+  | 'job-seeker-cv'
+  | 'aesthetic-visual'
+  | 'oss-maintainer';
+
+export type TemplateCategory = 'hero' | 'minimal' | 'career' | 'developer' | 'showcase';
 
 export type SectionId =
   | 'header'
   | 'typingAndBadges'
   | 'about'
+  | 'calloutAlert'
   | 'currentlyWorking'
   | 'techStack'
   | 'featuredProjects'
+  | 'experienceTimeline'
   | 'focusTable'
   | 'githubStats'
   | 'activityGraph'
   | 'snake'
   | 'socials'
+  | 'supportLinks'
+  | 'customBadges'
+  | 'accordion'
   | 'customMarkdown'
   | 'quote'
   | 'footer';
@@ -42,10 +54,22 @@ export type BannerStyle =
 
 export type BannerAnimation = 'none' | 'fadeIn' | 'scaleIn' | 'blink' | 'twinkling';
 
-export type HeroCardLayout = 'top' | 'split';
-export type HeroCardBackdrop = 'misty-mountain' | 'coastal-dusk' | 'ember-horizon' | 'studio-mesh';
+export type HeroCardLayout = 'top' | 'split' | 'bento' | 'terminal' | 'glass';
+export type HeroCardBackdrop =
+  | 'misty-mountain'
+  | 'coastal-dusk'
+  | 'ember-horizon'
+  | 'studio-mesh'
+  | 'midnight-aurora'
+  | 'cyber-grid'
+  | 'sakura-mist'
+  | 'obsidian-waves';
+export type AvatarShape = 'circle' | 'squircle';
+export type CoverFade = 'soft' | 'medium' | 'strong';
 export type CoverPosition = 'top' | 'center' | 'bottom';
 export type HeroExportFormat = 'png' | 'svg';
+
+export type CalloutAlertKind = 'NOTE' | 'TIP' | 'IMPORTANT' | 'WARNING' | 'CAUTION';
 
 export type StackLayout =
   | 'skillicons-categorized'
@@ -83,6 +107,8 @@ export interface HeroCardConfig {
   layout: HeroCardLayout;
   cardTheme: 'light' | 'dark';
   backdrop: HeroCardBackdrop;
+  avatarShape: AvatarShape;
+  coverFade: CoverFade;
   avatarDataUrl: string;
   coverDataUrl: string;
   coverPosition: CoverPosition;
@@ -94,6 +120,46 @@ export interface HeroCardConfig {
   metrics: HeroMetric[];
   ctaLabel: string;
   ctaUrl: string;
+}
+
+export interface CalloutAlertConfig {
+  kind: CalloutAlertKind;
+  title: string;
+  message: string;
+}
+
+export interface ExperienceItem {
+  id: string;
+  period: string;
+  role: string;
+  org: string;
+  summary: string;
+}
+
+export interface AccordionItem {
+  id: string;
+  title: string;
+  body: string;
+  defaultOpen: boolean;
+}
+
+export interface CustomBadgeItem {
+  id: string;
+  label: string;
+  message: string;
+  color: string;
+  logo: string;
+  url: string;
+  style: SocialBadgeStyle;
+}
+
+export interface SupportLinksConfig {
+  heading: string;
+  saweria: string;
+  trakteer: string;
+  kofi: string;
+  buyMeACoffee: string;
+  githubSponsors: string;
 }
 
 export interface TechCategory {
@@ -146,6 +212,7 @@ export interface ProfileConfig {
     paragraphs: string[];
     bullets: string[];
   };
+  calloutAlert: CalloutAlertConfig;
   currentlyWorking: {
     heading: string;
     workingOn: string;
@@ -163,6 +230,10 @@ export interface ProfileConfig {
     heading: string;
     mode: 'repo-pins' | 'table';
     items: ProjectItem[];
+  };
+  experienceTimeline: {
+    heading: string;
+    items: ExperienceItem[];
   };
   focusTable: {
     heading: string;
@@ -195,6 +266,15 @@ export interface ProfileConfig {
     discord: string;
     youtube: string;
     xTwitter: string;
+  };
+  supportLinks: SupportLinksConfig;
+  customBadges: {
+    heading: string;
+    items: CustomBadgeItem[];
+  };
+  accordion: {
+    heading: string;
+    items: AccordionItem[];
   };
   customMarkdown: {
     content: string;

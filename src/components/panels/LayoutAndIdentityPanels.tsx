@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   applyTemplatePreset,
   buildThemeFromHex,
@@ -5,92 +6,49 @@ import {
 } from '../../data/presets.ts';
 import { getCopy } from '../../i18n/translations.ts';
 import type { Lang, ProfileConfig, SectionId, TemplateId } from '../../types/profile.ts';
-import { IconArrowDown, IconArrowUp } from '../Icons.tsx';
+import { IconArrowDown, IconArrowUp, IconGrip, IconLayoutGrid } from '../Icons.tsx';
+import { TemplateWireframe } from '../TemplateGalleryModal.tsx';
 
 interface LayoutPanelProps {
   config: ProfileConfig;
   lang: Lang;
   onChange: (next: ProfileConfig) => void;
+  onContinuousChange?: (next: ProfileConfig) => void;
+  onOpenGallery: () => void;
 }
 
-function TemplateMiniSchematic({ id, accentHex }: { id: TemplateId; accentHex: string }) {
-  const accent = `#${accentHex || 'f97316'}`;
+const QUICK_TEMPLATES: Array<{ id: TemplateId; shortLabel?: string }> = [
+  { id: 'editorial-hero' },
+  { id: 'bento-creator' },
+  { id: 'job-seeker-cv', shortLabel: 'Career & CV' },
+  { id: 'modern-hybrid' },
+];
 
-  if (id === 'editorial-hero') {
-    return (
-      <svg viewBox="0 0 64 46" className="w-16 h-12 shrink-0 rounded border border-[var(--s-border)] bg-[var(--s-panel)]" aria-hidden="true">
-        <rect x="3" y="3" width="58" height="16" rx="3" fill="#3f6b53" opacity="0.65" />
-        <circle cx="11" cy="14" r="3.5" fill={accent} />
-        <rect x="4" y="23" width="26" height="6" rx="1.5" fill="currentColor" opacity="0.22" />
-        <rect x="34" y="23" width="26" height="6" rx="1.5" fill="currentColor" opacity="0.22" />
-        <rect x="4" y="33" width="56" height="8" rx="1.5" fill="currentColor" opacity="0.14" />
-      </svg>
-    );
-  }
-
-  if (id === 'clean-minimal') {
-    return (
-      <svg viewBox="0 0 64 46" className="w-16 h-12 shrink-0 rounded border border-[var(--s-border)] bg-[var(--s-panel)]" aria-hidden="true">
-        <path d="M3,3 H61 V13 Q32,18 3,13 Z" fill={accent} opacity="0.7" />
-        <rect x="10" y="20" width="44" height="3" rx="1" fill="currentColor" opacity="0.24" />
-        <rect x="14" y="26" width="36" height="5" rx="1.5" fill="currentColor" opacity="0.18" />
-        <rect x="6" y="34" width="24" height="8" rx="1.5" fill="currentColor" opacity="0.15" />
-        <rect x="34" y="34" width="24" height="8" rx="1.5" fill="currentColor" opacity="0.15" />
-      </svg>
-    );
-  }
-
-  if (id === 'structured-detailed') {
-    return (
-      <svg viewBox="0 0 64 46" className="w-16 h-12 shrink-0 rounded border border-[var(--s-border)] bg-[var(--s-panel)]" aria-hidden="true">
-        <rect x="3" y="3" width="58" height="10" rx="4" fill={accent} opacity="0.72" />
-        <rect x="8" y="16" width="48" height="4" rx="1" fill="currentColor" opacity="0.2" />
-        <rect x="4" y="23" width="17" height="10" rx="1.2" fill="currentColor" opacity="0.18" />
-        <rect x="23.5" y="23" width="17" height="10" rx="1.2" fill="currentColor" opacity="0.18" />
-        <rect x="43" y="23" width="17" height="10" rx="1.2" fill="currentColor" opacity="0.18" />
-        <rect x="10" y="36" width="44" height="6" rx="1.2" fill="currentColor" opacity="0.14" />
-      </svg>
-    );
-  }
-
-  if (id === 'showcase-builder') {
-    return (
-      <svg viewBox="0 0 64 46" className="w-16 h-12 shrink-0 rounded border border-[var(--s-border)] bg-[var(--s-panel)]" aria-hidden="true">
-        <path d="M3,3 H61 V11 L3,15 Z" fill={accent} opacity="0.75" />
-        <rect x="4" y="18" width="27" height="9" rx="1.5" fill="currentColor" opacity="0.24" />
-        <rect x="33" y="18" width="27" height="9" rx="1.5" fill="currentColor" opacity="0.24" />
-        <polyline points="6,39 18,34 30,36 44,30 58,32" fill="none" stroke={accent} strokeWidth="1.8" />
-      </svg>
-    );
-  }
-
-  // modern-hybrid
-  return (
-    <svg viewBox="0 0 64 46" className="w-16 h-12 shrink-0 rounded border border-[var(--s-border)] bg-[var(--s-panel)]" aria-hidden="true">
-      <path d="M3,3 H61 V12 C46,16 34,9 20,13 C12,15 6,13 3,12 Z" fill={accent} opacity="0.8" />
-      <rect x="10" y="18" width="44" height="4" rx="1" fill="currentColor" opacity="0.22" />
-      <rect x="6" y="25" width="52" height="6" rx="1.2" fill="currentColor" opacity="0.18" />
-      <rect x="6" y="34" width="24" height="8" rx="1.5" fill="currentColor" opacity="0.16" />
-      <rect x="34" y="34" width="24" height="8" rx="1.5" fill="currentColor" opacity="0.16" />
-    </svg>
-  );
-}
-
-export function LayoutPanel({ config, lang, onChange }: LayoutPanelProps) {
+export function LayoutPanel({
+  config,
+  lang,
+  onChange,
+  onContinuousChange,
+  onOpenGallery,
+}: LayoutPanelProps) {
   const t = getCopy(lang);
-  const templates: TemplateId[] = [
-    'editorial-hero',
-    'modern-hybrid',
-    'clean-minimal',
-    'structured-detailed',
-    'showcase-builder',
-  ];
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
   const moveSection = (index: number, direction: -1 | 1) => {
     const target = index + direction;
     if (target < 0 || target >= config.sectionOrder.length) return;
     const nextOrder = [...config.sectionOrder];
     [nextOrder[index], nextOrder[target]] = [nextOrder[target], nextOrder[index]];
+    onChange({ ...config, sectionOrder: nextOrder });
+  };
+
+  const reorderSection = (fromIndex: number, toIndex: number) => {
+    if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0) return;
+    const nextOrder = [...config.sectionOrder];
+    const [moved] = nextOrder.splice(fromIndex, 1);
+    if (!moved) return;
+    nextOrder.splice(toIndex, 0, moved);
     onChange({ ...config, sectionOrder: nextOrder });
   };
 
@@ -106,41 +64,46 @@ export function LayoutPanel({ config, lang, onChange }: LayoutPanelProps) {
 
   return (
     <div className="space-y-6">
-      {/* 5 Visual Mini-Card Presets */}
+      {/* 4 Quick Presets + Browse All 10 Templates */}
       <section className="space-y-2.5">
-        <h3 className="text-xs font-semibold text-[var(--s-muted)]">{t.labels.presetTemplate}</h3>
-        <div className="space-y-2">
-          {templates.map((tplId) => {
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-xs font-semibold text-[var(--s-muted)]">{t.labels.quickPresets}</h3>
+          <span className="text-[11px] font-mono text-[var(--s-muted)]">
+            {t.templates[config.templateId].name}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          {QUICK_TEMPLATES.map(({ id: tplId, shortLabel }) => {
             const active = config.templateId === tplId;
             return (
               <button
                 key={tplId}
                 type="button"
                 onClick={() => onChange(applyTemplatePreset(config, tplId))}
-                className={`w-full text-left p-2.5 rounded-lg border flex items-center gap-3 transition-colors ${
+                className={`text-left p-2 rounded-lg border flex flex-col gap-1.5 transition-colors min-w-0 ${
                   active
                     ? 'bg-[var(--s-accent-soft)] border-[var(--s-accent-border)] text-[var(--s-ink)]'
                     : 'bg-[var(--s-control)] border-[var(--s-border)] text-[var(--s-ink)] hover:border-[var(--s-border-strong)]'
                 }`}
               >
-                <TemplateMiniSchematic id={tplId} accentHex={config.theme.gradEnd} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-bold truncate">{t.templates[tplId].name}</span>
-                    {active && (
-                      <span className="text-[11px] font-mono text-[var(--s-accent-text)] shrink-0">
-                        Active
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-0.5 text-xs text-[var(--s-muted)] leading-snug">
-                    {t.templates[tplId].desc}
-                  </p>
-                </div>
+                <TemplateWireframe id={tplId} accentHex={config.theme.gradEnd} />
+                <span className="text-xs font-semibold truncate w-full">
+                  {shortLabel ?? t.templates[tplId].name}
+                </span>
               </button>
             );
           })}
         </div>
+
+        <button
+          type="button"
+          onClick={onOpenGallery}
+          className="w-full h-10 px-3 rounded-lg bg-[var(--s-accent)] hover:bg-[var(--s-accent-hover)] active:translate-y-px text-xs font-semibold text-white inline-flex items-center justify-center gap-2 transition-all"
+        >
+          <IconLayoutGrid size={15} />
+          <span>{t.actions.openGallery}</span>
+        </button>
       </section>
 
       {/* Color Theme */}
@@ -153,7 +116,7 @@ export function LayoutPanel({ config, lang, onChange }: LayoutPanelProps) {
               type="color"
               value={`#${config.theme.gradEnd}`}
               onChange={(e) =>
-                onChange({
+                (onContinuousChange ?? onChange)({
                   ...config,
                   theme: buildThemeFromHex(e.target.value, config.theme.alignment),
                 })
@@ -230,7 +193,7 @@ export function LayoutPanel({ config, lang, onChange }: LayoutPanelProps) {
         </div>
       </section>
 
-      {/* 14-Section Order & Toggle */}
+      {/* 19-Section Order & Toggle with Native Drag-and-Drop */}
       <section className="space-y-2.5 pt-4 border-t border-[var(--s-border)]">
         <div>
           <h3 className="text-xs font-semibold text-[var(--s-muted)]">{t.labels.sectionOrder}</h3>
@@ -240,28 +203,72 @@ export function LayoutPanel({ config, lang, onChange }: LayoutPanelProps) {
         <ul className="space-y-1.5">
           {config.sectionOrder.map((id, idx) => {
             const enabled = config.enabledSections[id];
+            const isDragging = dragIndex === idx;
+            const isOver = dragOverIndex === idx && dragIndex !== null && dragIndex !== idx;
             return (
               <li
                 key={id}
-                className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-md bg-[var(--s-control)] border border-[var(--s-border)]"
+                draggable
+                onDragStart={(e) => {
+                  setDragIndex(idx);
+                  e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer.setData('text/plain', String(idx));
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                  if (dragOverIndex !== idx) setDragOverIndex(idx);
+                }}
+                onDragLeave={() => {
+                  if (dragOverIndex === idx) setDragOverIndex(null);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const fromRaw = e.dataTransfer.getData('text/plain');
+                  const fromIdx = dragIndex ?? (fromRaw ? Number(fromRaw) : -1);
+                  if (Number.isInteger(fromIdx) && fromIdx >= 0) {
+                    reorderSection(fromIdx, idx);
+                  }
+                  setDragIndex(null);
+                  setDragOverIndex(null);
+                }}
+                onDragEnd={() => {
+                  setDragIndex(null);
+                  setDragOverIndex(null);
+                }}
+                className={`flex items-center justify-between gap-2 px-2 py-2 rounded-md bg-[var(--s-control)] border transition-colors ${
+                  isDragging
+                    ? 'opacity-45 border-dashed border-[var(--s-accent-border)]'
+                    : isOver
+                    ? 'border-[var(--s-accent-border)] border-t-2 border-t-[var(--s-accent-border)] bg-[var(--s-accent-soft)]'
+                    : 'border-[var(--s-border)]'
+                }`}
               >
-                <label className="flex items-center gap-2.5 min-w-0 flex-1">
-                  <input
-                    type="checkbox"
-                    checked={enabled}
-                    onChange={() => toggleSection(id)}
-                    className="w-4 h-4 accent-[#c2410c] rounded"
-                  />
+                <div className="flex items-center gap-1.5 min-w-0 flex-1">
                   <span
-                    className={`text-xs truncate ${
-                      enabled
-                        ? 'text-[var(--s-ink)] font-medium'
-                        : 'text-[var(--s-muted)] line-through'
-                    }`}
+                    className="text-[var(--s-muted)] cursor-grab active:cursor-grabbing shrink-0"
+                    aria-hidden="true"
                   >
-                    {t.sectionNames[id]}
+                    <IconGrip size={14} />
                   </span>
-                </label>
+                  <label className="flex items-center gap-2 min-w-0 flex-1">
+                    <input
+                      type="checkbox"
+                      checked={enabled}
+                      onChange={() => toggleSection(id)}
+                      className="w-4 h-4 accent-[#c2410c] rounded shrink-0"
+                    />
+                    <span
+                      className={`text-xs truncate ${
+                        enabled
+                          ? 'text-[var(--s-ink)] font-medium'
+                          : 'text-[var(--s-muted)] line-through'
+                      }`}
+                    >
+                      {t.sectionNames[id]}
+                    </span>
+                  </label>
+                </div>
 
                 <div className="flex items-center gap-1 shrink-0">
                   <button

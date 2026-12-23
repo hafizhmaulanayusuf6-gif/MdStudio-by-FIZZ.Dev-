@@ -1,22 +1,69 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { TECH_MAP } from '../data/techCatalog.ts';
 import { getCopy } from '../i18n/translations.ts';
-import type { Lang, ProfileConfig, SectionId } from '../types/profile.ts';
+import type { CalloutAlertKind, Lang, ProfileConfig, SectionId } from '../types/profile.ts';
+import {
+  bannerSvgToDataUrl,
+  generateFooterBannerSvg,
+  generateHeaderBannerSvg,
+} from '../utils/bannerSvg.ts';
 import { generateHeroCardSvg, svgToDataUrl } from '../utils/heroCardSvg.ts';
 import {
   buildActivityGraphUrl,
-  buildFooterBannerUrl,
-  buildHeaderBannerUrl,
+  buildCustomBadges,
   buildRepoPinUrl,
   buildSocialLinks,
   buildStatsCardUrl,
   buildStreakUrl,
+  buildSupportLinks,
   buildTopLangsUrl,
   buildTypingSvgUrl,
   escapeShieldsSegment,
   normalizeUrl,
 } from '../utils/markdownGenerator.ts';
+import { triggerTextDownload } from '../utils/persistence.ts';
 import { IconCheck, IconCode, IconCopy, IconDownload, IconEye, IconMoon, IconSun } from './Icons.tsx';
+
+const CALLOUT_STYLES: Record<
+  CalloutAlertKind,
+  { darkBorder: string; darkText: string; lightBorder: string; lightText: string; path: string }
+> = {
+  NOTE: {
+    darkBorder: '#4493f8',
+    darkText: '#4493f8',
+    lightBorder: '#0969da',
+    lightText: '#0969da',
+    path: 'M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm0 3.5a.9.9 0 1 1 0 1.8.9.9 0 0 1 0-1.8Zm-1 3.5h2v4h-2v-4Z',
+  },
+  TIP: {
+    darkBorder: '#3fb950',
+    darkText: '#3fb950',
+    lightBorder: '#1a7f37',
+    lightText: '#1a7f37',
+    path: 'M10 2.5a5 5 0 0 0-3 9c.5.4.8 1 .9 1.6l.1.4h4l.1-.4c.1-.6.4-1.2.9-1.6a5 5 0 0 0-3-9Zm-1.8 12.5h3.6v1.2a1.2 1.2 0 0 1-1.2 1.2H9.4a1.2 1.2 0 0 1-1.2-1.2V15Z',
+  },
+  IMPORTANT: {
+    darkBorder: '#ab7df8',
+    darkText: '#ab7df8',
+    lightBorder: '#8250df',
+    lightText: '#8250df',
+    path: 'M4 3.5h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H8.5L5 16.5v-3H4a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1Zm5.2 2.5h1.6v4.2H9.2V6Zm0 5.3h1.6v1.5H9.2v-1.5Z',
+  },
+  WARNING: {
+    darkBorder: '#d29922',
+    darkText: '#d29922',
+    lightBorder: '#9a6700',
+    lightText: '#9a6700',
+    path: 'M10 2.8 17.5 16a.8.8 0 0 1-.7 1.2H3.2a.8.8 0 0 1-.7-1.2L10 2.8Zm-.8 4.7v4h1.6v-4H9.2Zm0 5.2v1.6h1.6v-1.6H9.2Z',
+  },
+  CAUTION: {
+    darkBorder: '#f85149',
+    darkText: '#f85149',
+    lightBorder: '#cf222e',
+    lightText: '#cf222e',
+    path: 'M6.8 2.8h6.4l4 4v6.4l-4 4H6.8l-4-4V6.8l4-4Zm2.4 3.7v4.3h1.6V6.5H9.2Zm0 5.5v1.6h1.6V12H9.2Z',
+  },
+};
 
 interface SmartImageProps {
   src: string;
@@ -25,6 +72,13 @@ interface SmartImageProps {
   height?: number;
   fallbackTitle: string;
   fallbackNote?: string;
+  retryLabel?: string;
+}
+
+function appendRetryParam(rawUrl: string, attempt: number): string {
+  if (attempt <= 0 || !/^https?:\/\//i.test(rawUrl)) return rawUrl;
+  const sep = rawUrl.includes('?') ? '&' : '?';
+  return `${rawUrl}${sep}_r=${attempt}`;
 }
 
 function SmartImage({
@@ -34,32 +88,83 @@ function SmartImage({
   height,
   fallbackTitle,
   fallbackNote,
+  retryLabel = 'Retry',
 }: SmartImageProps) {
+  const [debouncedSrc, setDebouncedSrc] = useState(src);
   const [status, setStatus] = useState<'loading' | 'loaded' | 'error'>('loading');
+  const [attempt, setAttempt] = useState(0);
+  const retryTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
+    if (!/^https?:\/\//i.test(src) || src === debouncedSrc) {
+      setDebouncedSrc(src);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setDebouncedSrc(src);
+    }, 320);
+    return () => window.clearTimeout(timer);
+  }, [src, debouncedSrc]);
+
+  useEffect(() => {
+    if (retryTimerRef.current !== null) {
+      window.clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
+    }
     setStatus('loading');
-  }, [src]);
+    setAttempt(0);
+    return () => {
+      if (retryTimerRef.current !== null) {
+        window.clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
+    };
+  }, [debouncedSrc]);
+
+  const effectiveSrc = appendRetryParam(debouncedSrc, attempt);
+
+  const handleError = () => {
+    if (attempt === 0 && /^https?:\/\//i.test(debouncedSrc)) {
+      retryTimerRef.current = window.setTimeout(() => {
+        retryTimerRef.current = null;
+        setAttempt(1);
+        setStatus('loading');
+      }, 1200);
+      return;
+    }
+    setStatus('error');
+  };
 
   if (status === 'error') {
     return (
       <div
-        className="inline-flex flex-col items-center justify-center text-center px-4 py-3 rounded-md border border-dashed border-[#30363d] bg-[#161b22]/60 text-xs text-[#8b949e] max-w-full"
+        className="inline-flex flex-col items-center justify-center text-center px-4 py-3 rounded-md border border-dashed border-[#30363d] bg-[#161b22]/60 text-xs text-[#8b949e] max-w-full gap-1.5"
         style={height ? { minHeight: Math.min(height, 150) } : undefined}
       >
         <span className="font-semibold text-[#e6edf3]">{fallbackTitle}</span>
-        {fallbackNote && <span className="mt-1 max-w-xs leading-relaxed">{fallbackNote}</span>}
+        {fallbackNote && <span className="max-w-xs leading-relaxed">{fallbackNote}</span>}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setStatus('loading');
+            setAttempt((n) => n + 1);
+          }}
+          className="mt-0.5 px-2.5 py-1 rounded border border-[#30363d] bg-[#21262d] text-[#e6edf3] hover:bg-[#30363d] text-[11px] font-medium transition-colors"
+        >
+          {retryLabel}
+        </button>
       </div>
     );
   }
 
   return (
     <img
-      src={src}
+      src={effectiveSrc}
       alt={alt}
       height={height}
       onLoad={() => setStatus('loaded')}
-      onError={() => setStatus('error')}
+      onError={handleError}
       className={`${className} ${status === 'loading' ? 'opacity-65' : 'opacity-100'} transition-opacity`}
     />
   );
@@ -102,6 +207,7 @@ interface PreviewPaneProps {
   onDownloadHeroPng: () => void;
   onDownloadHeroSvg: () => void;
   onOpenGuide: (tab: 'hero' | 'stats' | 'snake') => void;
+  onFocusSection: (sectionId: SectionId) => void;
 }
 
 export function PreviewPane({
@@ -114,6 +220,7 @@ export function PreviewPane({
   onDownloadHeroPng,
   onDownloadHeroSvg,
   onOpenGuide,
+  onFocusSection,
 }: PreviewPaneProps) {
   const t = getCopy(lang);
   const [paneMode, setPaneMode] = useState<'preview' | 'code'>('preview');
@@ -130,6 +237,34 @@ export function PreviewPane({
     config.theme,
     config.techStack.categories,
   ]);
+
+  const headerBannerSvg = useMemo(() => {
+    if (config.identity.headerMode !== 'capsule' || config.identity.bannerStyle === 'none') {
+      return '';
+    }
+    return generateHeaderBannerSvg(config);
+  }, [
+    config.identity.headerMode,
+    config.identity.bannerStyle,
+    config.identity.bannerHeight,
+    config.identity.bannerFontSize,
+    config.identity.bannerAnimation,
+    config.identity.displayName,
+    config.identity.githubUsername,
+    config.identity.subtitle,
+    config.theme.gradMid,
+    config.theme.gradEnd,
+  ]);
+
+  const headerBannerDataUrl = useMemo(
+    () => (headerBannerSvg ? bannerSvgToDataUrl(headerBannerSvg) : ''),
+    [headerBannerSvg]
+  );
+
+  const footerBannerDataUrl = useMemo(() => {
+    if (config.identity.footerStyle === 'none') return '';
+    return bannerSvgToDataUrl(generateFooterBannerSvg(config));
+  }, [config.identity.footerStyle, config.theme.gradMid, config.theme.gradEnd]);
 
   const activeSections = config.sectionOrder.filter((id) => config.enabledSections[id]);
   const alignCls = config.theme.alignment === 'center' ? 'text-center items-center' : 'text-left items-start';
@@ -187,7 +322,7 @@ export function PreviewPane({
           }
           return (
             <div className="w-full overflow-hidden rounded-md">
-              <SmartImage
+              <SmartImage retryLabel={t.actions.retryLoad}
                 src={safeUrl}
                 alt={config.identity.displayName || user}
                 className="w-full h-auto block"
@@ -200,14 +335,31 @@ export function PreviewPane({
 
         if (config.identity.bannerStyle === 'none') return null;
         return (
-          <div className="w-full overflow-hidden rounded-md">
-            <SmartImage
-              src={buildHeaderBannerUrl(config)}
-              alt={config.identity.displayName || user}
-              className="w-full h-auto block"
-              fallbackTitle={config.identity.displayName || user}
-              fallbackNote={config.identity.subtitle}
-            />
+          <div className="space-y-2">
+            <div className="w-full overflow-hidden rounded-md">
+              <img
+                src={headerBannerDataUrl}
+                alt={config.identity.displayName || user}
+                width={854}
+                height={config.identity.bannerHeight || 200}
+                className="w-full h-auto block"
+              />
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (headerBannerSvg) {
+                    triggerTextDownload('banner-header.svg', headerBannerSvg, 'image/svg+xml;charset=utf-8');
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-current/20 text-xs font-medium hover:opacity-80"
+              >
+                <IconDownload size={12} />
+                <span>{t.actions.downloadHeroSvg}</span>
+              </button>
+            </div>
           </div>
         );
       }
@@ -215,7 +367,7 @@ export function PreviewPane({
       case 'typingAndBadges': {
         return (
           <div className={`flex flex-col gap-3 ${alignCls}`}>
-            <SmartImage
+            <SmartImage retryLabel={t.actions.retryLoad}
               src={buildTypingSvgUrl(config)}
               alt="Typing animation"
               className="max-w-full h-auto"
@@ -266,6 +418,40 @@ export function PreviewPane({
         );
       }
 
+      case 'calloutAlert': {
+        const { kind, title, message } = config.calloutAlert;
+        const lines = message.replace(/\r\n?/g, '\n').split('\n');
+        const hasMsg = lines.some((l) => l.trim().length > 0);
+        if (!title.trim() && !hasMsg) return null;
+        const meta = CALLOUT_STYLES[kind] ?? CALLOUT_STYLES.NOTE;
+        const borderColor = ghMode === 'dark' ? meta.darkBorder : meta.lightBorder;
+        const labelColor = ghMode === 'dark' ? meta.darkText : meta.lightText;
+        return (
+          <div
+            className="border-l-4 pl-4 py-2 space-y-1.5 text-sm leading-relaxed"
+            style={{ borderLeftColor: borderColor }}
+          >
+            <div
+              className="flex items-center gap-1.5 text-xs font-semibold"
+              style={{ color: labelColor }}
+            >
+              <svg width={15} height={15} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <path d={meta.path} />
+              </svg>
+              <span>{kind}</span>
+            </div>
+            {title.trim() && <p className="font-semibold">{title.trim()}</p>}
+            {hasMsg && (
+              <div className="space-y-1">
+                {lines.map((line, i) =>
+                  line.trim() ? <p key={i}>{renderInlineMarkdown(line)}</p> : <div key={i} className="h-2" />
+                )}
+              </div>
+            )}
+          </div>
+        );
+      }
+
       case 'currentlyWorking': {
         const cw = config.currentlyWorking;
         const rows = [
@@ -300,7 +486,7 @@ export function PreviewPane({
             <h3 className="text-lg font-semibold">{config.techStack.heading || 'Tech Stack'}</h3>
 
             {layout === 'skillicons-grid' && (
-              <SmartImage
+              <SmartImage retryLabel={t.actions.retryLoad}
                 src={`https://skillicons.dev/icons?i=${unique.join(',')}&perline=${config.techStack.perLine}&theme=${ghMode}`}
                 alt="Tech Stack"
                 className="max-w-full h-auto"
@@ -314,7 +500,7 @@ export function PreviewPane({
                 .map((cat) => (
                   <div key={cat.id} className={`flex flex-col gap-2 ${alignCls}`}>
                     <span className="text-xs font-semibold opacity-85">{cat.title}</span>
-                    <SmartImage
+                    <SmartImage retryLabel={t.actions.retryLoad}
                       src={`https://skillicons.dev/icons?i=${cat.icons.join(',')}&theme=${ghMode}`}
                       alt={cat.title}
                       className="max-w-full h-auto"
@@ -361,11 +547,14 @@ export function PreviewPane({
                   .map((p) => (
                     <a
                       key={p.id}
-                      href={normalizeUrl(p.url) || `https://github.com/${user}/${p.repo.trim()}`}
+                      href={
+                        normalizeUrl(p.url) ||
+                        `https://github.com/${encodeURIComponent(user)}/${encodeURIComponent(p.repo.trim())}`
+                      }
                       target="_blank"
                       rel="noreferrer"
                     >
-                      <SmartImage
+                      <SmartImage retryLabel={t.actions.retryLoad}
                         src={buildRepoPinUrl(config, p.repo, ghMode)}
                         alt={p.title || p.repo}
                         className="max-w-full rounded"
@@ -415,6 +604,42 @@ export function PreviewPane({
                       </tr>
                     );
                   })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      }
+
+      case 'experienceTimeline': {
+        const valid = config.experienceTimeline.items.filter(
+          (item) => item.period.trim() || item.role.trim() || item.org.trim() || item.summary.trim()
+        );
+        if (valid.length === 0) return null;
+        return (
+          <div className="space-y-3">
+            <h3 className="text-lg font-semibold">
+              {config.experienceTimeline.heading || 'Experience & Education'}
+            </h3>
+            <div className="overflow-x-auto">
+              <table className="gh-table w-full text-xs border-collapse text-left">
+                <thead>
+                  <tr>
+                    <th className="px-3 py-2 font-semibold whitespace-nowrap">Period</th>
+                    <th className="px-3 py-2 font-semibold">Role</th>
+                    <th className="px-3 py-2 font-semibold">Organization</th>
+                    <th className="px-3 py-2 font-semibold">Highlight</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {valid.map((item) => (
+                    <tr key={item.id}>
+                      <td className="px-3 py-2 font-mono whitespace-nowrap">{item.period || '-'}</td>
+                      <td className="px-3 py-2 font-semibold whitespace-nowrap">{item.role || '-'}</td>
+                      <td className="px-3 py-2 whitespace-nowrap">{item.org || '-'}</td>
+                      <td className="px-3 py-2">{item.summary || '-'}</td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
@@ -474,7 +699,7 @@ export function PreviewPane({
             {(showStatsCard || showTopLangs) && (
               <div className={`flex flex-wrap gap-2.5 ${justifyCls}`}>
                 {showStatsCard && (
-                  <SmartImage
+                  <SmartImage retryLabel={t.actions.retryLoad}
                     src={buildStatsCardUrl(config, ghMode)}
                     alt={`${user} GitHub Stats`}
                     height={cardHeight}
@@ -484,7 +709,7 @@ export function PreviewPane({
                   />
                 )}
                 {showTopLangs && (
-                  <SmartImage
+                  <SmartImage retryLabel={t.actions.retryLoad}
                     src={buildTopLangsUrl(config, ghMode)}
                     alt="Most Used Languages"
                     height={cardHeight}
@@ -498,7 +723,7 @@ export function PreviewPane({
 
             {showStreak && (
               <div className={`flex ${justifyCls} w-full`}>
-                <SmartImage
+                <SmartImage retryLabel={t.actions.retryLoad}
                   src={buildStreakUrl(config, ghMode)}
                   alt="GitHub Streak"
                   height={cardHeight}
@@ -527,7 +752,7 @@ export function PreviewPane({
             <h3 className="text-lg font-semibold">
               {config.activityGraph.heading || 'Activity Graph'}
             </h3>
-            <SmartImage
+            <SmartImage retryLabel={t.actions.retryLoad}
               src={buildActivityGraphUrl(config, ghMode)}
               alt="GitHub Activity Graph"
               className="w-full h-auto rounded-md"
@@ -545,7 +770,7 @@ export function PreviewPane({
             : `https://raw.githubusercontent.com/${encoded}/${encoded}/output/github-contribution-grid-snake.svg`;
         return (
           <div className={`flex flex-col gap-2 ${alignCls}`}>
-            <SmartImage
+            <SmartImage retryLabel={t.actions.retryLoad}
               src={snakeUrl}
               alt="Contribution snake animation"
               className="max-w-full h-auto"
@@ -577,6 +802,122 @@ export function PreviewPane({
                     className={config.socials.badgeStyle === 'for-the-badge' ? 'h-7' : 'h-6'}
                   />
                 </a>
+              ))}
+            </div>
+          </div>
+        );
+      }
+
+      case 'customBadges': {
+        const badges = buildCustomBadges(config);
+        if (badges.length === 0) return null;
+        return (
+          <div className={`flex flex-col gap-3 ${alignCls}`}>
+            {config.customBadges.heading.trim() && (
+              <h3 className="text-lg font-semibold">{config.customBadges.heading.trim()}</h3>
+            )}
+            <div className={`flex flex-wrap gap-2 ${justifyCls}`}>
+              {badges.map((badge) => {
+                const img = (
+                  <SmartImage retryLabel={t.actions.retryLoad}
+                    src={badge.badgeUrl}
+                    alt={badge.alt}
+                    className={badge.style === 'for-the-badge' ? 'h-7' : 'h-6'}
+                    fallbackTitle={badge.alt}
+                  />
+                );
+                return badge.href ? (
+                  <a
+                    key={badge.id}
+                    href={badge.href}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-block hover:opacity-90 transition-opacity"
+                  >
+                    {img}
+                  </a>
+                ) : (
+                  <span key={badge.id} className="inline-block">
+                    {img}
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+        );
+      }
+
+      case 'supportLinks': {
+        const links = buildSupportLinks(config);
+        if (links.length === 0) return null;
+        return (
+          <div className={`flex flex-col gap-3 ${alignCls}`}>
+            <h3 className="text-lg font-semibold">
+              {config.supportLinks.heading || 'Support My Work'}
+            </h3>
+            <div className={`flex flex-wrap gap-2 ${justifyCls}`}>
+              {links.map((item) => (
+                <a
+                  key={item.key}
+                  href={item.href}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-block hover:opacity-90 transition-opacity"
+                >
+                  <SmartImage retryLabel={t.actions.retryLoad}
+                    src={item.badgeUrl}
+                    alt={item.alt}
+                    className={config.socials.badgeStyle === 'for-the-badge' ? 'h-7' : 'h-6'}
+                    fallbackTitle={item.alt}
+                  />
+                </a>
+              ))}
+            </div>
+          </div>
+        );
+      }
+
+      case 'accordion': {
+        const valid = config.accordion.items.filter((item) => item.title.trim());
+        if (valid.length === 0) return null;
+        const borderCls = ghMode === 'dark' ? 'border-[#30363d]' : 'border-[#d0d7de]';
+        const headerBgCls = ghMode === 'dark' ? 'bg-[#161b22]' : 'bg-[#f6f8fa]';
+        return (
+          <div className="space-y-3 text-left">
+            {config.accordion.heading.trim() && (
+              <h3 className="text-lg font-semibold">{config.accordion.heading.trim()}</h3>
+            )}
+            <div className="space-y-2">
+              {valid.map((item) => (
+                <details
+                  key={`${item.id}-${item.defaultOpen}`}
+                  open={item.defaultOpen}
+                  className={`rounded-md border overflow-hidden ${borderCls}`}
+                >
+                  <summary
+                    className={`px-3.5 py-2.5 text-sm font-semibold select-none ${headerBgCls}`}
+                  >
+                    {item.title.trim()}
+                  </summary>
+                  <div className="px-4 py-3 text-sm leading-relaxed space-y-1.5">
+                    {item.body
+                      .replace(/\r\n?/g, '\n')
+                      .split('\n')
+                      .map((line, i) => {
+                        const trimmed = line.trim();
+                        if (!trimmed) return <div key={i} className="h-1.5" />;
+                        if (trimmed.startsWith('- ')) {
+                          return (
+                            <div key={i} className="pl-3 flex gap-2">
+                              <span aria-hidden="true">•</span>
+                              <span>{renderInlineMarkdown(trimmed.slice(2))}</span>
+                            </div>
+                          );
+                        }
+                        return <p key={i}>{renderInlineMarkdown(trimmed)}</p>;
+                      })}
+                  </div>
+                </details>
               ))}
             </div>
           </div>
@@ -652,11 +993,12 @@ export function PreviewPane({
         if (config.identity.footerStyle === 'none') return null;
         return (
           <div className="w-full overflow-hidden rounded-md pt-2">
-            <SmartImage
-              src={buildFooterBannerUrl(config)}
+            <img
+              src={footerBannerDataUrl}
               alt=""
+              width={854}
+              height={100}
               className="w-full h-auto block"
-              fallbackTitle="Footer Banner"
             />
           </div>
         );
@@ -764,11 +1106,31 @@ export function PreviewPane({
                     prev !== 'header' &&
                     id !== 'footer' &&
                     id !== 'quote' &&
+                    !(prev === 'about' && id === 'calloutAlert') &&
                     !(prev === 'githubStats' && id === 'snake');
                   return (
                     <div key={id} className="space-y-6">
                       {showHr && <hr className="gh-hr border-t" />}
-                      {content}
+                      <div
+                        className="group/sec relative -mx-2 px-2 py-1.5 rounded-lg border border-transparent hover:border-[#ea580c]/55 focus-within:border-[#ea580c]/55 transition-colors"
+                        onClick={(e) => {
+                          const target = e.target as HTMLElement | null;
+                          if (target?.closest('a, button, summary, details, input, select, textarea')) {
+                            return;
+                          }
+                          onFocusSection(id);
+                        }}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => onFocusSection(id)}
+                          aria-label={`${t.actions.editSection}: ${t.sectionNames[id]}`}
+                          className="absolute top-1.5 right-1.5 z-10 px-2 py-1 rounded bg-[#c2410c] text-white text-[11px] font-semibold leading-none opacity-80 lg:opacity-0 lg:group-hover/sec:opacity-100 lg:group-focus-within/sec:opacity-100 focus:opacity-100 transition-opacity shadow-xs"
+                        >
+                          {t.actions.editSection}
+                        </button>
+                        {content}
+                      </div>
                     </div>
                   );
                 })
