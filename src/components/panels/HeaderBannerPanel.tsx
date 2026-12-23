@@ -1,11 +1,14 @@
 import { useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { getCopy } from '../../i18n/translations.ts';
 import type {
+  AvatarShape,
   BannerAnimation,
   BannerStyle,
+  CoverFade,
   CoverPosition,
   HeaderMode,
   HeroCardBackdrop,
+  HeroCardLayout,
   Lang,
   ProfileConfig,
 } from '../../types/profile.ts';
@@ -43,7 +46,13 @@ const BACKDROPS: Array<{ id: HeroCardBackdrop; label: string; grad: string }> = 
   { id: 'coastal-dusk', label: 'Coastal Dusk', grad: 'linear-gradient(135deg,#93c5fd,#1e3a8a)' },
   { id: 'ember-horizon', label: 'Ember Horizon', grad: 'linear-gradient(135deg,#fdba74,#9a3412)' },
   { id: 'studio-mesh', label: 'Studio Mesh', grad: 'linear-gradient(135deg,#cbd5e1,#334155)' },
+  { id: 'midnight-aurora', label: 'Midnight Aurora', grad: 'linear-gradient(135deg,#1e1b4b,#06b6d4)' },
+  { id: 'cyber-grid', label: 'Cyber Grid', grad: 'linear-gradient(135deg,#0f172a,#22d3ee)' },
+  { id: 'sakura-mist', label: 'Sakura Mist', grad: 'linear-gradient(135deg,#fbcfe8,#be123c)' },
+  { id: 'obsidian-waves', label: 'Obsidian Waves', grad: 'linear-gradient(135deg,#3f3f46,#09090b)' },
 ];
+
+const HERO_LAYOUT_OPTIONS: HeroCardLayout[] = ['top', 'split', 'bento', 'terminal', 'glass'];
 
 export function HeaderBannerPanel({
   config,
@@ -302,14 +311,24 @@ export function HeaderBannerPanel({
       {/* MODE 1: HERO PROFILE CARD */}
       {config.identity.headerMode === 'hero-card' && (
         <div className="space-y-4 p-3 rounded-lg bg-[var(--s-surface)] border border-[var(--s-border)]">
-          {/* Layout Top vs Side Split */}
+          {/* 5 Hero Card Layouts */}
           <div className="space-y-2">
             <span className="block text-xs font-semibold text-[var(--s-ink)]">
               {t.labels.heroLayout}
             </span>
-            <div className="grid grid-cols-2 gap-2">
-              {(['top', 'split'] as const).map((layout) => {
+            <div className="grid grid-cols-2 gap-1.5">
+              {HERO_LAYOUT_OPTIONS.map((layout) => {
                 const active = config.heroCard.layout === layout;
+                const label =
+                  layout === 'top'
+                    ? t.labels.heroTopFade
+                    : layout === 'split'
+                    ? t.labels.heroSideSplit
+                    : layout === 'bento'
+                    ? t.labels.heroBento
+                    : layout === 'terminal'
+                    ? t.labels.heroTerminal
+                    : t.labels.heroGlass;
                 return (
                   <button
                     key={layout}
@@ -321,21 +340,24 @@ export function HeaderBannerPanel({
                       })
                     }
                     className={`p-2 rounded-md border text-left space-y-1.5 transition-colors ${
+                      layout === 'glass' ? 'col-span-2' : ''
+                    } ${
                       active
                         ? 'bg-[var(--s-accent-soft)] border-[var(--s-accent-border)] text-[var(--s-ink)]'
-                        : 'bg-[var(--s-panel)] border-[var(--s-border)] text-[var(--s-muted)]'
+                        : 'bg-[var(--s-panel)] border-[var(--s-border)] text-[var(--s-muted)] hover:border-[var(--s-border-strong)]'
                     }`}
                   >
-                    <div className="h-9 rounded overflow-hidden border border-[var(--s-border)] flex flex-col">
-                      {layout === 'top' ? (
+                    <div className="h-8 rounded overflow-hidden border border-[var(--s-border)] flex flex-col">
+                      {layout === 'top' && (
                         <>
-                          <div className="h-4 bg-emerald-700/60" />
+                          <div className="h-3.5 bg-emerald-700/60" />
                           <div className="flex-1 px-1.5 flex items-center gap-1">
                             <span className="w-2.5 h-2.5 rounded-full bg-[var(--s-accent)]" />
                             <span className="h-1.5 w-8 rounded bg-current opacity-30" />
                           </div>
                         </>
-                      ) : (
+                      )}
+                      {layout === 'split' && (
                         <div className="flex h-full">
                           <div className="w-1/2 p-1.5 flex flex-col justify-center gap-1">
                             <span className="w-2.5 h-2.5 rounded-full bg-[var(--s-accent)]" />
@@ -344,13 +366,104 @@ export function HeaderBannerPanel({
                           <div className="w-1/2 bg-emerald-700/60" />
                         </div>
                       )}
+                      {layout === 'bento' && (
+                        <div className="flex gap-1 h-full p-1">
+                          <div className="w-3/5 rounded-sm bg-current/15 flex items-end p-0.5">
+                            <span className="w-2 h-2 rounded-sm bg-[var(--s-accent)]" />
+                          </div>
+                          <div className="w-2/5 flex flex-col gap-0.5">
+                            <div className="h-1/2 rounded-sm bg-current/20" />
+                            <div className="h-1/2 rounded-sm bg-[var(--s-accent)]/35" />
+                          </div>
+                        </div>
+                      )}
+                      {layout === 'terminal' && (
+                        <div className="flex flex-col h-full bg-[#0f131a] p-1 gap-1">
+                          <div className="flex gap-0.5">
+                            <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                          </div>
+                          <div className="flex-1 flex gap-1 items-center">
+                            <span className="h-1.5 w-10 rounded bg-sky-400/70" />
+                            <span className="h-3 w-3 rounded-sm bg-[var(--s-accent)] ml-auto" />
+                          </div>
+                        </div>
+                      )}
+                      {layout === 'glass' && (
+                        <div className="relative h-full bg-gradient-to-r from-indigo-900/70 to-cyan-700/70 p-1 flex items-center">
+                          <div className="w-full h-full rounded-sm bg-[var(--s-panel)]/80 px-2 flex items-center gap-1.5">
+                            <span className="w-2.5 h-2.5 rounded-sm bg-[var(--s-accent)]" />
+                            <span className="h-1.5 w-14 rounded bg-current opacity-45" />
+                          </div>
+                        </div>
+                      )}
                     </div>
-                    <span className="block text-xs font-semibold">
-                      {layout === 'top' ? t.labels.heroTopFade : t.labels.heroSideSplit}
-                    </span>
+                    <span className="block text-xs font-semibold truncate">{label}</span>
                   </button>
                 );
               })}
+            </div>
+          </div>
+
+          {/* Avatar Shape & Cover Fade */}
+          <div className="grid grid-cols-1 gap-2.5">
+            <div className="space-y-1.5">
+              <span className="block text-xs font-semibold text-[var(--s-ink)]">
+                {t.labels.avatarShape}
+              </span>
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-md bg-[var(--s-control)] border border-[var(--s-border)]">
+                {(['circle', 'squircle'] as AvatarShape[]).map((shape) => (
+                  <button
+                    key={shape}
+                    type="button"
+                    onClick={() =>
+                      onChange({
+                        ...config,
+                        heroCard: { ...config.heroCard, avatarShape: shape },
+                      })
+                    }
+                    className={`h-8 rounded text-xs font-semibold transition-colors ${
+                      config.heroCard.avatarShape === shape
+                        ? 'bg-[var(--s-panel)] text-[var(--s-ink)] shadow-xs'
+                        : 'text-[var(--s-muted)]'
+                    }`}
+                  >
+                    {shape === 'circle' ? t.labels.shapeCircle : t.labels.shapeSquircle}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <span className="block text-xs font-semibold text-[var(--s-ink)]">
+                {t.labels.coverFade}
+              </span>
+              <div className="grid grid-cols-3 gap-1 p-1 rounded-md bg-[var(--s-control)] border border-[var(--s-border)]">
+                {(['soft', 'medium', 'strong'] as CoverFade[]).map((fade) => (
+                  <button
+                    key={fade}
+                    type="button"
+                    onClick={() =>
+                      onChange({
+                        ...config,
+                        heroCard: { ...config.heroCard, coverFade: fade },
+                      })
+                    }
+                    className={`h-8 rounded text-xs font-semibold transition-colors ${
+                      config.heroCard.coverFade === fade
+                        ? 'bg-[var(--s-panel)] text-[var(--s-ink)] shadow-xs'
+                        : 'text-[var(--s-muted)]'
+                    }`}
+                  >
+                    {fade === 'soft'
+                      ? t.labels.fadeSoft
+                      : fade === 'medium'
+                      ? t.labels.fadeMedium
+                      : t.labels.fadeStrong}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 

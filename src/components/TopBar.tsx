@@ -8,8 +8,10 @@ import {
   IconDownload,
   IconLink,
   IconMoon,
+  IconRedo,
   IconReset,
   IconSun,
+  IconUndo,
   IconUpload,
 } from './Icons.tsx';
 
@@ -22,6 +24,10 @@ interface TopBarProps {
   onChangeMobileView: (view: 'editor' | 'preview') => void;
   copiedMd: boolean;
   copiedLink: boolean;
+  canUndo: boolean;
+  canRedo: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
   onCopyMd: () => void;
   onDownloadMd: () => void;
   onShareLink: () => void;
@@ -40,6 +46,10 @@ export function TopBar({
   onChangeMobileView,
   copiedMd,
   copiedLink,
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
   onCopyMd,
   onDownloadMd,
   onShareLink,
@@ -127,6 +137,30 @@ export function TopBar({
 
       {/* Right Toolbar */}
       <div className="flex items-center gap-1.5">
+        {/* Undo / Redo (desktop/tablet direct, mobile inside overflow menu) */}
+        <div className="hidden sm:inline-flex items-center gap-1">
+          <button
+            type="button"
+            disabled={!canUndo}
+            onClick={onUndo}
+            title={`${t.actions.undo} (Ctrl+Z)`}
+            aria-label={t.actions.undo}
+            className="inline-flex items-center justify-center h-9 w-9 rounded-md border border-[var(--s-border)] bg-[var(--s-control)] hover:bg-[var(--s-control-hover)] disabled:opacity-40 text-[var(--s-ink)] transition-colors"
+          >
+            <IconUndo size={14} />
+          </button>
+          <button
+            type="button"
+            disabled={!canRedo}
+            onClick={onRedo}
+            title={`${t.actions.redo} (Ctrl+Y)`}
+            aria-label={t.actions.redo}
+            className="inline-flex items-center justify-center h-9 w-9 rounded-md border border-[var(--s-border)] bg-[var(--s-control)] hover:bg-[var(--s-control-hover)] disabled:opacity-40 text-[var(--s-ink)] transition-colors"
+          >
+            <IconRedo size={14} />
+          </button>
+        </div>
+
         {/* Studio Theme Toggle */}
         <button
           type="button"
@@ -246,6 +280,32 @@ export function TopBar({
               role="menu"
               className="absolute right-0 mt-1.5 w-48 rounded-lg border border-[var(--s-border)] bg-[var(--s-panel)] shadow-lg py-1 z-40"
             >
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!canUndo}
+                onClick={() => {
+                  setMenuOpen(false);
+                  onUndo();
+                }}
+                className="sm:hidden w-full px-3 py-2 text-left text-xs text-[var(--s-ink)] hover:bg-[var(--s-control-hover)] disabled:opacity-40 flex items-center gap-2"
+              >
+                <IconUndo size={14} />
+                <span>{t.actions.undo}</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!canRedo}
+                onClick={() => {
+                  setMenuOpen(false);
+                  onRedo();
+                }}
+                className="sm:hidden w-full px-3 py-2 text-left text-xs text-[var(--s-ink)] hover:bg-[var(--s-control-hover)] disabled:opacity-40 flex items-center gap-2 border-b border-[var(--s-border)] mb-1 pb-2"
+              >
+                <IconRedo size={14} />
+                <span>{t.actions.redo}</span>
+              </button>
               <button
                 type="button"
                 role="menuitem"

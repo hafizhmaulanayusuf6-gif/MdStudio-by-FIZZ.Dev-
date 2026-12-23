@@ -3,6 +3,7 @@ import { TECH_CATALOG, TECH_MAP } from '../../data/techCatalog.ts';
 import { getCopy } from '../../i18n/translations.ts';
 import type { Lang, ProfileConfig, StackLayout } from '../../types/profile.ts';
 import { IconPlus, IconSearch, IconTrash } from '../Icons.tsx';
+import { CalloutAlertEditor } from './InteractiveBlocksPanels.tsx';
 
 interface PanelProps {
   config: ProfileConfig;
@@ -218,6 +219,9 @@ export function AboutPanel({ config, lang, onChange }: PanelProps) {
           </div>
         )}
       </section>
+
+      {/* GITHUB CALLOUT ALERT */}
+      <CalloutAlertEditor config={config} lang={lang} onChange={onChange} />
     </div>
   );
 }

@@ -1,20 +1,51 @@
-import type { ProfileConfig, SectionId, TemplateId, ThemeConfig } from '../types/profile.ts';
+import type {
+  ProfileConfig,
+  SectionId,
+  TemplateCategory,
+  TemplateId,
+  ThemeConfig,
+} from '../types/profile.ts';
 
 export const DEFAULT_SECTION_ORDER: SectionId[] = [
   'header',
   'typingAndBadges',
   'about',
+  'calloutAlert',
   'currentlyWorking',
   'techStack',
   'featuredProjects',
+  'experienceTimeline',
   'focusTable',
   'githubStats',
   'activityGraph',
   'snake',
   'socials',
+  'customBadges',
+  'supportLinks',
+  'accordion',
   'customMarkdown',
   'quote',
   'footer',
+];
+
+export interface TemplateCatalogItem {
+  id: TemplateId;
+  category: TemplateCategory;
+  isNew: boolean;
+  tags: string[];
+}
+
+export const TEMPLATE_CATALOG: TemplateCatalogItem[] = [
+  { id: 'editorial-hero', category: 'hero', isNew: false, tags: ['Hero Card', 'Projects', 'Stats'] },
+  { id: 'bento-creator', category: 'hero', isNew: true, tags: ['Bento Hero', 'Badges', 'Support'] },
+  { id: 'aesthetic-visual', category: 'hero', isNew: true, tags: ['Glass Hero', 'Badges', 'Snake'] },
+  { id: 'terminal-hacker', category: 'developer', isNew: true, tags: ['Terminal', 'Accordion', 'Stats'] },
+  { id: 'oss-maintainer', category: 'developer', isNew: true, tags: ['Repo Pins', 'FAQ', 'Sponsors'] },
+  { id: 'job-seeker-cv', category: 'career', isNew: true, tags: ['Split Hero', 'Callout', 'Timeline'] },
+  { id: 'structured-detailed', category: 'career', isNew: false, tags: ['Soft Banner', 'Focus Table', 'Stack'] },
+  { id: 'showcase-builder', category: 'showcase', isNew: false, tags: ['Projects', 'Activity Graph', 'Snake'] },
+  { id: 'modern-hybrid', category: 'showcase', isNew: false, tags: ['Wave Banner', 'Focus Table', 'Stats'] },
+  { id: 'clean-minimal', category: 'minimal', isNew: false, tags: ['Minimal', 'Grid Icons', 'Snake'] },
 ];
 
 export interface ColorPreset {
@@ -96,6 +127,72 @@ export const COLOR_PRESETS: ColorPreset[] = [
     ring: 'a1a1aa',
     fire: 'f97316',
   },
+  {
+    id: 'violet',
+    label: 'Violet Pulse',
+    swatch: '#8b5cf6',
+    gradMid: '4c1d95',
+    gradEnd: '8b5cf6',
+    accent: 'c4b5fd',
+    primary: '6d28d9',
+    ring: '8b5cf6',
+    fire: 'f472b6',
+  },
+  {
+    id: 'rose',
+    label: 'Rose Quartz',
+    swatch: '#f43f5e',
+    gradMid: '881337',
+    gradEnd: 'f43f5e',
+    accent: 'fda4af',
+    primary: 'be123c',
+    ring: 'f43f5e',
+    fire: 'fb923c',
+  },
+  {
+    id: 'cyan',
+    label: 'Cyber Cyan',
+    swatch: '#06b6d4',
+    gradMid: '164e63',
+    gradEnd: '06b6d4',
+    accent: '67e8f9',
+    primary: '0e7490',
+    ring: '06b6d4',
+    fire: '38bdf8',
+  },
+  {
+    id: 'nord',
+    label: 'Nord Frost',
+    swatch: '#60a5fa',
+    gradMid: '1e3a5f',
+    gradEnd: '60a5fa',
+    accent: '93c5fd',
+    primary: '2563eb',
+    ring: '60a5fa',
+    fire: '38bdf8',
+  },
+  {
+    id: 'matcha',
+    label: 'Matcha Olive',
+    swatch: '#84cc16',
+    gradMid: '365314',
+    gradEnd: '84cc16',
+    accent: 'bef264',
+    primary: '4d7c0f',
+    ring: '84cc16',
+    fire: 'eab308',
+  },
+  {
+    id: 'crimson',
+    label: 'Crimson Dark',
+    swatch: '#b91c1c',
+    gradMid: '450a0a',
+    gradEnd: 'b91c1c',
+    accent: 'f87171',
+    primary: '991b1b',
+    ring: 'ef4444',
+    fire: 'f97316',
+  },
 ];
 
 function clampByte(n: number): number {
@@ -127,21 +224,26 @@ export function buildThemeFromHex(rawHex: string, alignment: 'center' | 'left'):
 
 export function createDefaultConfig(): ProfileConfig {
   return {
-    version: 2,
+    version: 3,
     templateId: 'modern-hybrid',
     sectionOrder: [...DEFAULT_SECTION_ORDER],
     enabledSections: {
       header: true,
       typingAndBadges: true,
       about: true,
+      calloutAlert: false,
       currentlyWorking: false,
       techStack: true,
       featuredProjects: false,
+      experienceTimeline: false,
       focusTable: true,
       githubStats: true,
       activityGraph: false,
       snake: true,
       socials: true,
+      supportLinks: false,
+      customBadges: false,
+      accordion: false,
       customMarkdown: false,
       quote: true,
       footer: true,
@@ -181,6 +283,8 @@ export function createDefaultConfig(): ProfileConfig {
       layout: 'top',
       cardTheme: 'light',
       backdrop: 'misty-mountain',
+      avatarShape: 'circle',
+      coverFade: 'medium',
       avatarDataUrl: '',
       coverDataUrl: '',
       coverPosition: 'center',
@@ -210,6 +314,11 @@ export function createDefaultConfig(): ProfileConfig {
         'Learning Flutter, Laravel, React, and clean architecture',
         'Open for project collaborations and discussions',
       ],
+    },
+    calloutAlert: {
+      kind: 'TIP',
+      title: 'Open to Collaborate',
+      message: 'Tertarik diskusi proyek web, Flutter, atau open-source? Kirim pesan lewat tautan kontak di bawah.',
     },
     currentlyWorking: {
       heading: 'Currently Working On',
@@ -251,6 +360,25 @@ export function createDefaultConfig(): ProfileConfig {
         },
       ],
     },
+    experienceTimeline: {
+      heading: 'Experience & Education',
+      items: [
+        {
+          id: 'exp-1',
+          period: '2024 - Present',
+          role: 'Software Development Student',
+          org: 'Indonesia',
+          summary: 'Building mobile apps with Flutter and full-stack web tools with Laravel and React.',
+        },
+        {
+          id: 'exp-2',
+          period: '2025',
+          role: 'Independent Project Builder',
+          org: 'FIZZ.DEV',
+          summary: 'Published interactive web utilities and mobile prototypes on GitHub.',
+        },
+      ],
+    },
     focusTable: {
       heading: 'What I Focus On',
       columns: [
@@ -288,6 +416,54 @@ export function createDefaultConfig(): ProfileConfig {
       youtube: '',
       xTwitter: '',
     },
+    supportLinks: {
+      heading: 'Support My Work',
+      saweria: '',
+      trakteer: '',
+      kofi: '',
+      buyMeACoffee: '',
+      githubSponsors: '',
+    },
+    customBadges: {
+      heading: 'Highlights & Status',
+      items: [
+        {
+          id: 'badge-1',
+          label: 'Focus',
+          message: 'Mobile & Web',
+          color: 'c2410c',
+          logo: 'github',
+          url: '',
+          style: 'flat-square',
+        },
+        {
+          id: 'badge-2',
+          label: 'Status',
+          message: 'Open to Collaborate',
+          color: '047857',
+          logo: '',
+          url: '',
+          style: 'flat-square',
+        },
+      ],
+    },
+    accordion: {
+      heading: 'More About Me',
+      items: [
+        {
+          id: 'acc-1',
+          title: 'Tools & Daily Setup',
+          body: '- Editor: VS Code\n- Design: Figma\n- Version Control: Git & GitHub',
+          defaultOpen: false,
+        },
+        {
+          id: 'acc-2',
+          title: 'How to Reach Me',
+          body: 'Kirim email atau buka tautan sosial di atas untuk diskusi proyek atau kolaborasi.',
+          defaultOpen: false,
+        },
+      ],
+    },
     customMarkdown: {
       content: '> Open to meaningful software collaborations and learning together.',
     },
@@ -299,6 +475,207 @@ export function createDefaultConfig(): ProfileConfig {
 }
 
 export function applyTemplatePreset(current: ProfileConfig, templateId: TemplateId): ProfileConfig {
+  const allOff = {
+    header: false,
+    typingAndBadges: false,
+    about: false,
+    calloutAlert: false,
+    currentlyWorking: false,
+    techStack: false,
+    featuredProjects: false,
+    experienceTimeline: false,
+    focusTable: false,
+    githubStats: false,
+    activityGraph: false,
+    snake: false,
+    socials: false,
+    supportLinks: false,
+    customBadges: false,
+    accordion: false,
+    customMarkdown: false,
+    quote: false,
+    footer: false,
+  };
+
+  const applyThemePreset = (presetId: string): ThemeConfig => {
+    const found = COLOR_PRESETS.find((p) => p.id === presetId);
+    if (!found) return { ...current.theme, alignment: 'center' };
+    return {
+      preset: found.id,
+      gradMid: found.gradMid,
+      gradEnd: found.gradEnd,
+      accent: found.accent,
+      primary: found.primary,
+      ring: found.ring,
+      fire: found.fire,
+      alignment: 'center',
+    };
+  };
+
+  if (templateId === 'bento-creator') {
+    return {
+      ...current,
+      templateId,
+      theme: { ...current.theme, alignment: 'center' },
+      identity: {
+        ...current.identity,
+        headerMode: 'hero-card',
+        footerStyle: 'none',
+      },
+      heroCard: {
+        ...current.heroCard,
+        layout: 'bento',
+        cardTheme: 'dark',
+        backdrop: 'obsidian-waves',
+        avatarShape: 'squircle',
+        coverFade: 'medium',
+      },
+      techStack: { ...current.techStack, layout: 'skillicons-grid', perLine: 8 },
+      enabledSections: {
+        ...allOff,
+        header: true,
+        calloutAlert: true,
+        techStack: true,
+        featuredProjects: true,
+        activityGraph: true,
+        customBadges: true,
+        socials: true,
+        supportLinks: true,
+      },
+    };
+  }
+
+  if (templateId === 'terminal-hacker') {
+    return {
+      ...current,
+      templateId,
+      theme: applyThemePreset('cyan'),
+      identity: {
+        ...current.identity,
+        headerMode: 'hero-card',
+        footerStyle: 'none',
+      },
+      heroCard: {
+        ...current.heroCard,
+        layout: 'terminal',
+        cardTheme: 'dark',
+        backdrop: 'cyber-grid',
+        avatarShape: 'squircle',
+        coverFade: 'strong',
+      },
+      techStack: { ...current.techStack, layout: 'shields-flat', perLine: 8 },
+      enabledSections: {
+        ...allOff,
+        header: true,
+        typingAndBadges: true,
+        about: true,
+        techStack: true,
+        githubStats: true,
+        accordion: true,
+        socials: true,
+      },
+    };
+  }
+
+  if (templateId === 'job-seeker-cv') {
+    return {
+      ...current,
+      templateId,
+      theme: { ...current.theme, alignment: 'left' },
+      identity: {
+        ...current.identity,
+        headerMode: 'hero-card',
+        footerStyle: 'none',
+      },
+      heroCard: {
+        ...current.heroCard,
+        layout: 'split',
+        cardTheme: 'light',
+        backdrop: 'studio-mesh',
+        avatarShape: 'circle',
+        coverFade: 'medium',
+      },
+      calloutAlert: {
+        ...current.calloutAlert,
+        kind: 'IMPORTANT',
+        title: current.calloutAlert.title || 'Open to Opportunities',
+      },
+      techStack: { ...current.techStack, layout: 'skillicons-categorized', perLine: 8 },
+      featuredProjects: { ...current.featuredProjects, mode: 'table' },
+      enabledSections: {
+        ...allOff,
+        header: true,
+        calloutAlert: true,
+        about: true,
+        experienceTimeline: true,
+        featuredProjects: true,
+        techStack: true,
+        socials: true,
+      },
+    };
+  }
+
+  if (templateId === 'aesthetic-visual') {
+    return {
+      ...current,
+      templateId,
+      theme: applyThemePreset('violet'),
+      identity: {
+        ...current.identity,
+        headerMode: 'hero-card',
+        footerStyle: 'none',
+      },
+      heroCard: {
+        ...current.heroCard,
+        layout: 'glass',
+        cardTheme: 'dark',
+        backdrop: 'midnight-aurora',
+        avatarShape: 'squircle',
+        coverFade: 'soft',
+      },
+      techStack: { ...current.techStack, layout: 'skillicons-grid', perLine: 6 },
+      enabledSections: {
+        ...allOff,
+        header: true,
+        customBadges: true,
+        about: true,
+        techStack: true,
+        snake: true,
+        socials: true,
+        quote: true,
+      },
+    };
+  }
+
+  if (templateId === 'oss-maintainer') {
+    return {
+      ...current,
+      templateId,
+      theme: applyThemePreset('emerald'),
+      identity: {
+        ...current.identity,
+        headerMode: 'capsule',
+        bannerStyle: 'rect',
+        bannerHeight: 185,
+        footerStyle: 'none',
+      },
+      featuredProjects: { ...current.featuredProjects, mode: 'repo-pins' },
+      techStack: { ...current.techStack, layout: 'shields-flat', perLine: 8 },
+      enabledSections: {
+        ...allOff,
+        header: true,
+        customBadges: true,
+        about: true,
+        featuredProjects: true,
+        githubStats: true,
+        activityGraph: true,
+        accordion: true,
+        socials: true,
+        supportLinks: true,
+      },
+    };
+  }
+
   if (templateId === 'editorial-hero') {
     return {
       ...current,
@@ -309,22 +686,21 @@ export function applyTemplatePreset(current: ProfileConfig, templateId: Template
         headerMode: 'hero-card',
         footerStyle: 'none',
       },
+      heroCard: {
+        ...current.heroCard,
+        layout: 'top',
+      },
       techStack: { ...current.techStack, layout: 'skillicons-grid', perLine: 8 },
       enabledSections: {
+        ...allOff,
         header: true,
-        typingAndBadges: false,
         about: true,
         currentlyWorking: true,
         techStack: true,
         featuredProjects: true,
-        focusTable: false,
         githubStats: true,
-        activityGraph: false,
-        snake: false,
         socials: true,
-        customMarkdown: false,
         quote: true,
-        footer: false,
       },
     };
   }
@@ -344,19 +720,14 @@ export function applyTemplatePreset(current: ProfileConfig, templateId: Template
       about: { ...current.about, style: 'paragraphs' },
       techStack: { ...current.techStack, layout: 'skillicons-grid', perLine: 6 },
       enabledSections: {
+        ...allOff,
         header: true,
         typingAndBadges: true,
         about: true,
-        currentlyWorking: false,
         techStack: true,
-        featuredProjects: false,
-        focusTable: false,
         githubStats: true,
-        activityGraph: false,
         snake: true,
         socials: true,
-        customMarkdown: false,
-        quote: false,
         footer: true,
       },
     };
@@ -377,20 +748,15 @@ export function applyTemplatePreset(current: ProfileConfig, templateId: Template
       about: { ...current.about, style: 'paragraphs' },
       techStack: { ...current.techStack, layout: 'skillicons-categorized', perLine: 8 },
       enabledSections: {
+        ...allOff,
         header: true,
         typingAndBadges: true,
         about: true,
-        currentlyWorking: false,
         techStack: true,
-        featuredProjects: false,
         focusTable: true,
         githubStats: true,
-        activityGraph: false,
-        snake: false,
         socials: true,
-        customMarkdown: false,
         quote: true,
-        footer: false,
       },
     };
   }
@@ -409,19 +775,17 @@ export function applyTemplatePreset(current: ProfileConfig, templateId: Template
       },
       techStack: { ...current.techStack, layout: 'skillicons-grid', perLine: 8 },
       enabledSections: {
+        ...allOff,
         header: true,
         typingAndBadges: true,
         about: true,
         currentlyWorking: true,
         techStack: true,
         featuredProjects: true,
-        focusTable: false,
         githubStats: true,
         activityGraph: true,
         snake: true,
         socials: true,
-        customMarkdown: false,
-        quote: false,
         footer: true,
       },
     };
@@ -441,18 +805,15 @@ export function applyTemplatePreset(current: ProfileConfig, templateId: Template
     },
     techStack: { ...current.techStack, layout: 'skillicons-categorized', perLine: 6 },
     enabledSections: {
+      ...allOff,
       header: true,
       typingAndBadges: true,
       about: true,
-      currentlyWorking: false,
       techStack: true,
-      featuredProjects: false,
       focusTable: true,
       githubStats: true,
-      activityGraph: false,
       snake: true,
       socials: true,
-      customMarkdown: false,
       quote: true,
       footer: true,
     },

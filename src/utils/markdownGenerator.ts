@@ -1,5 +1,7 @@
 import { TECH_MAP } from '../data/techCatalog.ts';
-import type { ProfileConfig, SectionId } from '../types/profile.ts';
+import type { ProfileConfig, SectionId, SocialBadgeStyle } from '../types/profile.ts';
+import { BANNER_API_BASE_URL } from './bannerSvg.ts';
+import { sanitizeHex } from './heroCardSvg.ts';
 
 export const DEFAULT_STATS_BASE_URL = 'https://github-readme-stats.vercel.app';
 
@@ -68,23 +70,39 @@ export function getHeroAssetPath(config: ProfileConfig): string {
 
 export function buildHeaderBannerUrl(config: ProfileConfig): string {
   const { identity, theme } = config;
-  const text = encodeURIComponent(identity.displayName || identity.githubUsername || 'Developer');
-  const desc = encodeURIComponent(identity.subtitle || '');
+  const gradMid = sanitizeHex(theme.gradMid, '7c2d12');
+  const gradEnd = sanitizeHex(theme.gradEnd, 'f97316');
   const height = Math.max(120, Math.min(320, identity.bannerHeight || 200));
   const fontSize = Math.max(24, Math.min(64, identity.bannerFontSize || 42));
-  const colorParam = `0:0d1117,50:${theme.gradMid},100:${theme.gradEnd}`;
-  const descPart = desc ? `&desc=${desc}&descAlignY=62&descSize=16` : '';
-  const animPart =
-    identity.bannerAnimation && identity.bannerAnimation !== 'none'
-      ? `&animation=${identity.bannerAnimation}`
-      : '';
-  return `https://capsule-render.vercel.app/api?type=${identity.bannerStyle}&color=${colorParam}&height=${height}&section=header&text=${text}&fontSize=${fontSize}&fontColor=ffffff&fontAlignY=38${descPart}${animPart}`;
+  const params = new URLSearchParams({
+    type: identity.bannerStyle,
+    section: 'header',
+    gradMid,
+    gradEnd,
+    height: String(height),
+    text: (identity.displayName || identity.githubUsername || 'Developer').trim().slice(0, 80),
+    fontSize: String(fontSize),
+  });
+  const desc = (identity.subtitle || '').trim().slice(0, 120);
+  if (desc) params.set('desc', desc);
+  if (identity.bannerAnimation && identity.bannerAnimation !== 'none') {
+    params.set('animation', identity.bannerAnimation);
+  }
+  return `${BANNER_API_BASE_URL}?${params.toString()}`;
 }
 
 export function buildFooterBannerUrl(config: ProfileConfig): string {
   const { identity, theme } = config;
-  const colorParam = `0:0d1117,50:${theme.gradMid},100:${theme.gradEnd}`;
-  return `https://capsule-render.vercel.app/api?type=${identity.footerStyle}&color=${colorParam}&height=100&section=footer`;
+  const gradMid = sanitizeHex(theme.gradMid, '7c2d12');
+  const gradEnd = sanitizeHex(theme.gradEnd, 'f97316');
+  const params = new URLSearchParams({
+    type: identity.footerStyle,
+    section: 'footer',
+    gradMid,
+    gradEnd,
+    height: '100',
+  });
+  return `${BANNER_API_BASE_URL}?${params.toString()}`;
 }
 
 export function buildTypingSvgUrl(config: ProfileConfig): string {
@@ -260,6 +278,145 @@ export function buildSocialLinks(config: ProfileConfig): Array<{
   return items;
 }
 
+function sanitizeLogoSlug(raw: string): string {
+  return raw.trim().toLowerCase().replace(/[^a-z0-9.+-]/g, '');
+}
+
+function normalizeSupportHandle(raw: string, allowedHosts: string[], pathPrefix = ''): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed) && !/^https?:\/\//i.test(trimmed)) return '';
+
+  if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+      const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+      if (!allowedHosts.includes(host)) return '';
+      let segments = parsed.pathname.split('/').filter(Boolean);
+      if (pathPrefix && segments[0]?.toLowerCase() === pathPrefix) {
+        segments = segments.slice(1);
+      }
+      const handle = (segments[0] ?? '').replace(/^@+/, '').trim();
+      if (!handle || /[:\s<>"']/.test(handle)) return '';
+      return encodeURIComponent(handle);
+    } catch {
+      return '';
+    }
+  }
+
+  const plain = trimmed.replace(/^@+/, '').replace(/\/+$/, '');
+  if (!plain || /[/:\\\s<>"'?#]/.test(plain)) return '';
+  return encodeURIComponent(plain);
+}
+
+export function buildSupportLinks(config: ProfileConfig): Array<{
+  key: string;
+  href: string;
+  badgeUrl: string;
+  alt: string;
+}> {
+  const sl = config.supportLinks;
+  const style: SocialBadgeStyle =
+    config.socials.badgeStyle === 'for-the-badge' || config.socials.badgeStyle === 'plastic'
+      ? config.socials.badgeStyle
+      : 'flat-square';
+  const items: Array<{ key: string; href: string; badgeUrl: string; alt: string }> = [];
+
+  const saweria = normalizeSupportHandle(sl.saweria, ['saweria.co']);
+  if (saweria) {
+    items.push({
+      key: 'saweria',
+      href: `https://saweria.co/${saweria}`,
+      badgeUrl: `https://img.shields.io/badge/Saweria-Support-faae2b?style=${style}&labelColor=0d1117`,
+      alt: 'Support on Saweria',
+    });
+  }
+
+  const trakteer = normalizeSupportHandle(sl.trakteer, ['trakteer.id']);
+  if (trakteer) {
+    items.push({
+      key: 'trakteer',
+      href: `https://trakteer.id/${trakteer}`,
+      badgeUrl: `https://img.shields.io/badge/Trakteer-Support-be1e2d?style=${style}&labelColor=0d1117`,
+      alt: 'Support on Trakteer',
+    });
+  }
+
+  const kofi = normalizeSupportHandle(sl.kofi, ['ko-fi.com']);
+  if (kofi) {
+    items.push({
+      key: 'kofi',
+      href: `https://ko-fi.com/${kofi}`,
+      badgeUrl: `https://img.shields.io/badge/Ko--fi-Support-ff5e5b?style=${style}&logo=kofi&logoColor=white&labelColor=0d1117`,
+      alt: 'Support on Ko-fi',
+    });
+  }
+
+  const bmc = normalizeSupportHandle(sl.buyMeACoffee, ['buymeacoffee.com']);
+  if (bmc) {
+    items.push({
+      key: 'bmc',
+      href: `https://buymeacoffee.com/${bmc}`,
+      badgeUrl: `https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support-ffdd00?style=${style}&logo=buymeacoffee&logoColor=000000&labelColor=0d1117`,
+      alt: 'Buy Me a Coffee',
+    });
+  }
+
+  const ghSponsors = normalizeSupportHandle(sl.githubSponsors, ['github.com'], 'sponsors');
+  if (ghSponsors) {
+    items.push({
+      key: 'gh-sponsors',
+      href: `https://github.com/sponsors/${ghSponsors}`,
+      badgeUrl: `https://img.shields.io/badge/GitHub%20Sponsors-Sponsor-db61a2?style=${style}&logo=githubsponsors&logoColor=white&labelColor=0d1117`,
+      alt: 'GitHub Sponsors',
+    });
+  }
+
+  return items;
+}
+
+export function buildCustomBadges(config: ProfileConfig): Array<{
+  id: string;
+  href: string;
+  badgeUrl: string;
+  alt: string;
+  style: SocialBadgeStyle;
+}> {
+  const validStyles: readonly SocialBadgeStyle[] = ['flat-square', 'for-the-badge', 'plastic'];
+  const fallbackColor = sanitizeHex(config.theme.primary, 'c2410c');
+  const results: Array<{
+    id: string;
+    href: string;
+    badgeUrl: string;
+    alt: string;
+    style: SocialBadgeStyle;
+  }> = [];
+
+  for (const item of config.customBadges.items) {
+    const label = item.label.trim();
+    const message = item.message.trim();
+    if (!label || !message) continue;
+    const style: SocialBadgeStyle = validStyles.includes(item.style) ? item.style : 'flat-square';
+    const color = sanitizeHex(item.color, fallbackColor);
+    const logo = sanitizeLogoSlug(item.logo);
+    const logoPart = logo ? `&logo=${encodeURIComponent(logo)}&logoColor=white` : '';
+    results.push({
+      id: item.id,
+      href: normalizeUrl(item.url),
+      badgeUrl: `https://img.shields.io/badge/${escapeShieldsSegment(label)}-${escapeShieldsSegment(message)}-${color}?style=${style}&labelColor=0d1117${logoPart}`,
+      alt: `${label}: ${message}`,
+      style,
+    });
+  }
+  return results;
+}
+
+function sanitizeAccordionBody(raw: string): string {
+  // Neutralize angle brackets so user body cannot break out of <details> or inject raw HTML tags
+  return String(raw).replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
 function renderSection(config: ProfileConfig, sectionId: SectionId): string | null {
   const align = config.theme.alignment;
   const user = config.identity.githubUsername.trim() || 'octocat';
@@ -340,6 +497,23 @@ function renderSection(config: ProfileConfig, sectionId: SectionId): string | nu
       return blocks.join('\n\n');
     }
 
+    case 'calloutAlert': {
+      const { kind, title, message } = config.calloutAlert;
+      const cleanTitle = title.replace(/[\r\n]+/g, ' ').trim();
+      const rawLines = message.replace(/\r\n?/g, '\n').split('\n');
+      const hasMessage = rawLines.some((l) => l.trim().length > 0);
+      if (!cleanTitle && !hasMessage) return null;
+
+      const out: string[] = [`> [!${kind}]`];
+      if (cleanTitle) out.push(`> **${cleanTitle}**`);
+      if (hasMessage) {
+        for (const line of rawLines) {
+          out.push(line.trim() ? `> ${line}` : '>');
+        }
+      }
+      return out.join('\n');
+    }
+
     case 'currentlyWorking': {
       const cw = config.currentlyWorking;
       const lines: string[] = [];
@@ -358,7 +532,7 @@ function renderSection(config: ProfileConfig, sectionId: SectionId): string | nu
       const layout = config.techStack.layout;
 
       if (layout === 'skillicons-grid') {
-        const unique = Array.from(new Set(allIcons));
+        const unique = Array.from(new Set(allIcons)).map((id) => encodeURIComponent(id));
         return `<div align="${align}">\n\n### ${heading}\n\n<p>\n  <img src="https://skillicons.dev/icons?i=${unique.join(',')}&perline=${config.techStack.perLine}" alt="Tech Stack" />\n</p>\n\n</div>`;
       }
 
@@ -367,7 +541,7 @@ function renderSection(config: ProfileConfig, sectionId: SectionId): string | nu
           .filter((c) => c.icons.length > 0)
           .map(
             (c) =>
-              `**${c.title.trim() || 'Stack'}**\n<p>\n  <img src="https://skillicons.dev/icons?i=${c.icons.join(',')}" alt="${escapeHtml(c.title.trim() || 'Stack')}" />\n</p>`
+              `**${c.title.trim() || 'Stack'}**\n<p>\n  <img src="https://skillicons.dev/icons?i=${c.icons.map((id) => encodeURIComponent(id)).join(',')}" alt="${escapeHtml(c.title.trim() || 'Stack')}" />\n</p>`
           );
         return `<div align="${align}">\n\n### ${heading}\n\n${catBlocks.join('\n\n')}\n\n</div>`;
       }
@@ -378,8 +552,9 @@ function renderSection(config: ProfileConfig, sectionId: SectionId): string | nu
         const meta = TECH_MAP[id];
         const label = meta ? meta.label : id;
         const color = meta ? meta.color : '161b22';
-        const logo = meta ? meta.shieldLogo : id;
-        return `  <img src="https://img.shields.io/badge/${escapeShieldsSegment(label)}-${color}?style=${styleParam}&logo=${logo}&logoColor=white" alt="${label}" />`;
+        const logo = meta ? meta.shieldLogo : sanitizeLogoSlug(id);
+        const logoPart = logo ? `&logo=${encodeURIComponent(logo)}&logoColor=white` : '';
+        return `  <img src="https://img.shields.io/badge/${escapeShieldsSegment(label)}-${color}?style=${styleParam}${logoPart}" alt="${escapeHtml(label)}" />`;
       });
 
       return `<div align="${align}">\n\n### ${heading}\n\n<p>\n${badgeLines.join('\n')}\n</p>\n\n</div>`;
@@ -410,6 +585,19 @@ function renderSection(config: ProfileConfig, sectionId: SectionId): string | nu
       });
 
       return `### ${heading}\n\n| Project | Description | Tech |\n| :--- | :--- | :--- |\n${rows.join('\n')}`;
+    }
+
+    case 'experienceTimeline': {
+      const valid = config.experienceTimeline.items.filter(
+        (item) => item.period.trim() || item.role.trim() || item.org.trim() || item.summary.trim()
+      );
+      if (valid.length === 0) return null;
+      const heading = config.experienceTimeline.heading.trim() || 'Experience & Education';
+      const rows = valid.map(
+        (item) =>
+          `| ${escapeMdCell(item.period) || '-'} | **${escapeMdCell(item.role) || '-'}** | ${escapeMdCell(item.org) || '-'} | ${escapeMdCell(item.summary) || '-'} |`
+      );
+      return `### ${heading}\n\n| Period | Role | Organization | Highlight |\n| :--- | :--- | :--- | :--- |\n${rows.join('\n')}`;
     }
 
     case 'focusTable': {
@@ -472,6 +660,42 @@ function renderSection(config: ProfileConfig, sectionId: SectionId): string | nu
       return `<div align="${align}">\n\n### ${heading}\n\n<p>\n${anchorLines}\n</p>\n\n</div>`;
     }
 
+    case 'customBadges': {
+      const badges = buildCustomBadges(config);
+      if (badges.length === 0) return null;
+      const heading = config.customBadges.heading.trim();
+      const lines = badges.map((b) => {
+        const img = `<img src="${b.badgeUrl}" alt="${escapeHtml(b.alt)}" />`;
+        return b.href
+          ? `  <a href="${escapeHtml(b.href)}">\n    ${img}\n  </a>`
+          : `  ${img}`;
+      });
+      const titleBlock = heading ? `\n\n### ${heading}` : '';
+      return `<div align="${align}">${titleBlock}\n\n<p>\n${lines.join('\n')}\n</p>\n\n</div>`;
+    }
+
+    case 'supportLinks': {
+      const links = buildSupportLinks(config);
+      if (links.length === 0) return null;
+      const heading = config.supportLinks.heading.trim() || 'Support My Work';
+      const anchorLines = links
+        .map((l) => `  <a href="${escapeHtml(l.href)}">\n    <img src="${l.badgeUrl}" alt="${escapeHtml(l.alt)}" />\n  </a>`)
+        .join('\n');
+      return `<div align="${align}">\n\n### ${heading}\n\n<p>\n${anchorLines}\n</p>\n\n</div>`;
+    }
+
+    case 'accordion': {
+      const valid = config.accordion.items.filter((item) => item.title.trim());
+      if (valid.length === 0) return null;
+      const heading = config.accordion.heading.trim();
+      const blocks = valid.map((item) => {
+        const openAttr = item.defaultOpen ? ' open' : '';
+        const body = sanitizeAccordionBody(item.body.trim());
+        return `<details${openAttr}>\n<summary><strong>${escapeHtml(item.title.trim())}</strong></summary>\n\n${body}\n\n</details>`;
+      });
+      return heading ? `### ${heading}\n\n${blocks.join('\n\n')}` : blocks.join('\n\n');
+    }
+
     case 'customMarkdown': {
       const raw = config.customMarkdown.content.trim();
       return raw || null;
@@ -483,7 +707,9 @@ function renderSection(config: ProfileConfig, sectionId: SectionId): string | nu
       if (config.quote.style === 'italic') {
         return `<div align="${align}">\n  <sub><em>"${escapeHtml(text)}"</em></sub>\n</div>`;
       }
-      return `\`\`\`text\n${text}\n\`\`\``;
+      const maxTicks = Math.max(2, ...(text.match(/`+/g) ?? []).map((m) => m.length));
+      const fence = '`'.repeat(maxTicks + 1);
+      return `${fence}text\n${text}\n${fence}`;
     }
 
     case 'footer': {
@@ -514,6 +740,7 @@ export function generateReadmeMarkdown(config: ProfileConfig): string {
       prev.id === 'header' ||
       current.id === 'footer' ||
       current.id === 'quote' ||
+      (prev.id === 'about' && current.id === 'calloutAlert') ||
       (prev.id === 'githubStats' && current.id === 'snake');
 
     if (!skipDivider) {

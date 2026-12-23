@@ -33,6 +33,8 @@ interface EditorSidebarProps {
   config: ProfileConfig;
   lang: Lang;
   onChange: Dispatch<SetStateAction<ProfileConfig>>;
+  onDiscreteChange: (next: ProfileConfig) => void;
+  onOpenGallery: () => void;
   onNotify: (msg: string) => void;
   onOpenGuide: (tab: 'hero' | 'stats' | 'snake') => void;
   onCopySnake: () => void;
@@ -58,6 +60,8 @@ export function EditorSidebar({
   config,
   lang,
   onChange,
+  onDiscreteChange,
+  onOpenGallery,
   onNotify,
   onOpenGuide,
   onCopySnake,
@@ -112,7 +116,13 @@ export function EditorSidebar({
 
         <div className="flex-1 overflow-y-auto p-4 pb-8">
           {activeTab === 'templates' && (
-            <LayoutPanel config={config} lang={lang} onChange={onChange} />
+            <LayoutPanel
+              config={config}
+              lang={lang}
+              onChange={onDiscreteChange}
+              onContinuousChange={onChange}
+              onOpenGallery={onOpenGallery}
+            />
           )}
           {activeTab === 'header' && (
             <HeaderBannerPanel
